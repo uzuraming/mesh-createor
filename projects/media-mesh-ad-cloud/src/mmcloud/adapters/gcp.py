@@ -42,9 +42,20 @@ class FirestoreAuditLog:
 
 
 class GcsBlobStore:
-    def __init__(self, bucket_name: str):
+    def __init__(self, bucket_name: str, project: Optional[str] = None):
+        import os
+
         from google.cloud import storage
-        self._bucket = storage.Client().bucket(bucket_name)
+        if os.environ.get("STORAGE_EMULATOR_HOST"):
+            # 手元のエミュレータ（fake-gcs-server）。認証なしで使い、バケットが無ければ作る
+            from google.auth.credentials import AnonymousCredentials
+            client = storage.Client(project=project or "demo", credentials=AnonymousCredentials())
+            bucket = client.bucket(bucket_name)
+            if not bucket.exists():
+                client.create_bucket(bucket_name)
+        else:
+            client = storage.Client(project=project)
+        self._bucket = client.bucket(bucket_name)
 
     def put(self, path: str, data: bytes, content_type: str) -> None:
         self._bucket.blob(path).upload_from_string(data, content_type=content_type)

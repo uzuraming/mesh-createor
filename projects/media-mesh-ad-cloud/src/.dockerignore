@@ -2,3 +2,6 @@ tests/
 .data/
 __pycache__/
 *.pyc
+dev/
+compose.yaml
+.venv/

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import datetime
+import os
 from typing import Optional
 
 
@@ -21,14 +22,28 @@ class AuthError(Exception):
 class FirebaseAuth:
     kind = "firebase"
 
-    def __init__(self, session_days: int = 5):
+    def __init__(self, project_id: str = "", session_days: int = 5):
         import firebase_admin
         from firebase_admin import auth
 
         if not firebase_admin._apps:
-            firebase_admin.initialize_app()
+            options = {"projectId": project_id} if project_id else None
+            firebase_admin.initialize_app(options=options)
         self._auth = auth
         self.expires = datetime.timedelta(days=session_days)
+
+    @staticmethod
+    def using_emulator() -> bool:
+        return bool(os.environ.get("FIREBASE_AUTH_EMULATOR_HOST"))
+
+    def ensure_dev_user(self, email: str, password: str) -> None:
+        """エミュレータのときだけ、開発用のログインアカウントを用意する。"""
+        if not self.using_emulator():
+            raise RuntimeError("開発用アカウントはエミュレータでだけ作れます")
+        try:
+            self._auth.get_user_by_email(email)
+        except self._auth.UserNotFoundError:
+            self._auth.create_user(email=email, password=password, email_verified=True)
 
     def create_session(self, id_token: str) -> tuple[str, str]:
         """(セッション Cookie, メールアドレス) を返す。直近5分以内のログインだけ受け付ける。"""

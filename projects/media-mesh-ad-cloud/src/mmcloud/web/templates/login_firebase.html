@@ -9,8 +9,10 @@
 </form>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, inMemoryPersistence, setPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-const auth = getAuth(initializeApp({{ firebase|tojson }}));
+import { getAuth, signInWithEmailAndPassword, signOut, inMemoryPersistence, setPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const config = {{ firebase|tojson }};
+const auth = getAuth(initializeApp(config));
+if (config.emulatorUrl) connectAuthEmulator(auth, config.emulatorUrl, { disableWarnings: true });  // 手元の compose だけ
 await setPersistence(auth, inMemoryPersistence);  // ブラウザにはサーバーのセッション Cookie だけを残す
 const form = document.getElementById("login"), msg = document.getElementById("msg");
 form.addEventListener("submit", async (e) => {

@@ -108,6 +108,24 @@ class WebTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.get_json(), {"newly_silent": []})
 
+    def test_production_refuses_emulators(self):
+        from mmcloud.config import ConfigError, build_services
+        env = {"MMCLOUD_ENV": "production", "MMCLOUD_STORE": "gcp", "MMCLOUD_AI": "gemini",
+               "MMCLOUD_AUTH": "firebase", "MMCLOUD_MAIL": "sendgrid", "MMCLOUD_SECRET_KEY": "x" * 40,
+               "FIRESTORE_EMULATOR_HOST": "emulators:8080"}
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        try:
+            with self.assertRaises(ConfigError) as cm:
+                build_services()
+            self.assertIn("FIRESTORE_EMULATOR_HOST", str(cm.exception))
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
     def test_production_refuses_dev_settings(self):
         from mmcloud.config import ConfigError, build_services
         os.environ["MMCLOUD_ENV"] = "production"

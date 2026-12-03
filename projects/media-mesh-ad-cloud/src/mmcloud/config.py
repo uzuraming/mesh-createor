@@ -15,6 +15,10 @@
 | FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN | | 画面のログイン用（公開してよい値） |
 | MMCLOUD_MAIL | console | console / sendgrid |
 | SENDGRID_API_KEY | | sendgrid のとき。本番は Secret Manager から渡す |
+| SENDGRID_API_URL | SendGrid の本番 | 手元の偽 SendGrid に向けるとき（compose） |
+| FIRESTORE_EMULATOR_HOST, STORAGE_EMULATOR_HOST, FIREBASE_AUTH_EMULATOR_HOST | | 手元のエミュレータに向けるとき（compose） |
+| FIREBASE_AUTH_EMULATOR_URL | | ブラウザから見た Auth エミュレータの URL（compose） |
+| MMCLOUD_DEV_ADMIN, MMCLOUD_DEV_ADMIN_PASSWORD | | 開発用の最初の管理者（本番では無視） |
 | MAIL_FROM, MAIL_FROM_NAME | / Media Mesh | 送信元（SendGrid で認証済みのアドレス） |
 | MMCLOUD_TASK_TOKEN | | 定期処理（Cloud Scheduler）から呼ぶときの合言葉 |
 | MMCLOUD_SILENT_MINUTES | 15 | 「連絡なし」の閾値（Q-15 で決まるまでの仮置き） |
@@ -84,6 +88,10 @@ def build_services() -> Services:
             problems.append("MMCLOUD_SECRET_KEY（32文字以上）")
         if not env("MMCLOUD_TASK_TOKEN"):
             problems.append("MMCLOUD_TASK_TOKEN")
+        for name in ("FIRESTORE_EMULATOR_HOST", "STORAGE_EMULATOR_HOST",
+                     "FIREBASE_AUTH_EMULATOR_HOST", "SENDGRID_API_URL"):
+            if env(name):
+                problems.append(f"{name} を外す（エミュレータ用）")
         if problems:
             raise ConfigError("本番では次の設定が要ります: " + ", ".join(problems))
     secret_key = secret_key or secrets.token_hex(32)
@@ -102,7 +110,7 @@ def build_services() -> Services:
         audit_log = FirestoreAuditLog(client)
         if not env("MMCLOUD_BUCKET"):
             raise ConfigError("MMCLOUD_BUCKET を設定してください")
-        blobs = GcsBlobStore(env("MMCLOUD_BUCKET"))
+        blobs = GcsBlobStore(env("MMCLOUD_BUCKET"), env("GOOGLE_CLOUD_PROJECT") or None)
     else:
         from .adapters.memory import LocalBlobStore, MemoryAuditLog, MemoryRepository
         user_repo, site_repo, panel_repo = MemoryRepository(), MemoryRepository(), MemoryRepository()
@@ -123,16 +131,17 @@ def build_services() -> Services:
 
     if auth_kind == "firebase":
         from .adapters.auth import FirebaseAuth
-        auth = FirebaseAuth()
+        auth = FirebaseAuth(env("GOOGLE_CLOUD_PROJECT"))
     else:
         from .adapters.auth import DevAuth
         auth = DevAuth()
 
     if mail_kind == "sendgrid":
-        from .adapters.mailer import SendGridMailer
+        from .adapters.mailer import SENDGRID_URL, SendGridMailer
         try:
             mailer = SendGridMailer(env("SENDGRID_API_KEY"), env("MAIL_FROM"),
-                                    env("MAIL_FROM_NAME", "Media Mesh"))
+                                    env("MAIL_FROM_NAME", "Media Mesh"),
+                                    url=env("SENDGRID_API_URL") or SENDGRID_URL)
         except ValueError as e:
             raise ConfigError(str(e)) from e
     else:
@@ -159,5 +168,6 @@ def build_services() -> Services:
         secret_key=secret_key, task_token=env("MMCLOUD_TASK_TOKEN"),
         firebase_web={"apiKey": env("FIREBASE_API_KEY"),
                       "authDomain": env("FIREBASE_AUTH_DOMAIN"),
-                      "projectId": env("GOOGLE_CLOUD_PROJECT")},
+                      "projectId": env("GOOGLE_CLOUD_PROJECT"),
+                      "emulatorUrl": "" if production else env("FIREBASE_AUTH_EMULATOR_URL")},
     )

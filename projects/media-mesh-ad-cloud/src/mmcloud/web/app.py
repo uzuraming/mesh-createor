@@ -39,8 +39,12 @@ def create_app(services: Optional[Services] = None) -> Flask:
 
     # 手元で動かすときは、最初の管理者を環境変数で作れる
     dev_admin = os.environ.get("MMCLOUD_DEV_ADMIN", "").strip()
-    if dev_admin and not s.production and s.users.find_by_email(dev_admin) is None:
-        s.users.create("system", email=dev_admin, display_name="開発用管理者", role=ROLE_ZIGEN)
+    if dev_admin and not s.production:
+        if s.users.find_by_email(dev_admin) is None:
+            s.users.create("system", email=dev_admin, display_name="開発用管理者", role=ROLE_ZIGEN)
+        password = os.environ.get("MMCLOUD_DEV_ADMIN_PASSWORD", "")
+        if password and getattr(s.auth, "using_emulator", lambda: False)():
+            s.auth.ensure_dev_user(dev_admin, password)
 
     # ---- ログイン状態 --------------------------------------------------------
     def current_user() -> Optional[User]:
@@ -129,7 +133,7 @@ def create_app(services: Optional[Services] = None) -> Flask:
             return jsonify(error="このアカウントは登録されていません。ZIGEN の管理者に連絡してください"), 403
         resp = jsonify(ok=True)
         resp.set_cookie(SESSION_COOKIE, cookie, max_age=int(s.auth.expires.total_seconds()),
-                        httponly=True, secure=True, samesite="Lax")
+                        httponly=True, secure=s.production, samesite="Lax")
         return resp
 
     @app.post("/logout")

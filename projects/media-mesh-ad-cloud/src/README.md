@@ -26,9 +26,41 @@ mmcloud/
 ├── config.py    環境変数から部品を組み立てる（一覧は先頭の表）
 ├── wsgi.py      Cloud Run の入口
 └── cli.py       最初の管理者を作るコマンド
+compose.yaml     手元で本番に近い構成を動かす（エミュレータと偽物）
+dev/emulators/   Firestore と Firebase Authentication のエミュレータ
 ```
 
-## 手元で動かす
+## docker compose で動かす（おすすめ）
+
+外のサービスをエミュレータと偽物に置き換え、本番と同じコードの道筋で動かす。データは残る。
+
+```bash
+cd projects/media-mesh-ad-cloud/src
+docker compose up --build
+```
+
+| 開くところ | 中身 |
+|---|---|
+| http://localhost:8000 | 管理画面。`admin@example.com` / `password` でログイン |
+| http://localhost:4000 | エミュレータの画面。Firestore の中身と Firebase のアカウント |
+| http://localhost:3000 | 偽の SendGrid に届いたメール |
+
+| 本番 | compose での代わり |
+|---|---|
+| Firestore、Firebase Authentication | Firebase のエミュレータ（`dev/emulators`） |
+| Cloud Storage | fake-gcs-server |
+| SendGrid | sendgrid-mock |
+| Cloud Scheduler | 5分ごとに連絡なしの確認を呼ぶだけのコンテナ |
+| Gemini | 代わりはない。決まった案を返す偽物（`MMCLOUD_AI=fake`） |
+| Stripe（段階3） | テストモードのキーで本物を使い、Stripe CLI が通知を転送する。`STRIPE_API_KEY=sk_test_... docker compose --profile stripe up` |
+
+- データを消して最初からやり直す: `docker compose down -v`
+- Firestore のデータは、エミュレータを止めるときに書き出して次の起動で読み込む。`docker compose kill` で止めると書き出されない
+- Docker Hub の取得回数制限（429）に当たったら、`mirror.gcr.io/library/python:3.13-slim` のように
+  Google のミラーから取って `docker tag` で元の名前を付ける
+- 本番の設定（`MMCLOUD_ENV=production`）では、エミュレータ向けの環境変数が残っていると起動しない
+
+## 手元で動かす（Docker なし）
 
 ffmpeg と日本語フォント（IPAゴシックなど）が要る。外のサービスは使わず、データはメモリに置く（止めると消える）。
 

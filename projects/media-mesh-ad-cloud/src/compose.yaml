@@ -1,0 +1,106 @@
+# 手元で本番に近い構成を動かす。外のサービスはすべてエミュレータか偽物に置き換える。
+#
+#   docker compose up --build
+#   → 管理画面        http://localhost:8000   （admin@example.com / password でログイン）
+#     エミュレータ画面 http://localhost:4000   （Firestore の中身、Firebase のアカウント）
+#     届いたメール     http://localhost:3000   （偽の SendGrid）
+#
+# データは名前付きボリュームに残る。消すときは docker compose down -v
+# Gemini には代わりがないため、AI は決まった案を返す偽物（MMCLOUD_AI=fake）。
+# Stripe（段階3）は: STRIPE_API_KEY=sk_test_... docker compose --profile stripe up
+
+name: mmcloud
+
+x-dev-project: &project demo-mmcloud   # demo- で始まる名前は、本物の GCP につながらない
+
+services:
+  app:
+    build: .
+    ports: ["8000:8080"]
+    environment:
+      PORT: "8080"
+      MMCLOUD_ENV: development
+      MMCLOUD_SECRET_KEY: dev-only-secret-key-not-for-production-000000
+      MMCLOUD_TASK_TOKEN: dev-task-token
+      GOOGLE_CLOUD_PROJECT: *project
+      # Firestore と Cloud Storage
+      MMCLOUD_STORE: gcp
+      MMCLOUD_BUCKET: mmcloud-media
+      FIRESTORE_EMULATOR_HOST: emulators:8080
+      STORAGE_EMULATOR_HOST: http://gcs:4443
+      # Firebase Authentication（サーバーはコンテナ間、ブラウザは localhost で同じエミュレータへ）
+      MMCLOUD_AUTH: firebase
+      FIREBASE_AUTH_EMULATOR_HOST: emulators:9099
+      FIREBASE_AUTH_EMULATOR_URL: http://localhost:9099
+      FIREBASE_API_KEY: demo-api-key
+      FIREBASE_AUTH_DOMAIN: localhost
+      MMCLOUD_DEV_ADMIN: admin@example.com
+      MMCLOUD_DEV_ADMIN_PASSWORD: password
+      # SendGrid（偽物）
+      MMCLOUD_MAIL: sendgrid
+      SENDGRID_API_KEY: SG.dev-only
+      SENDGRID_API_URL: http://sendgrid:3000/v3/mail/send
+      MAIL_FROM: noreply@mmcloud.local
+      # AI
+      MMCLOUD_AI: fake
+    depends_on:
+      emulators: { condition: service_healthy }
+      gcs: { condition: service_started }
+      sendgrid: { condition: service_started }
+    restart: unless-stopped
+
+  # Cloud Scheduler の代わり：5分ごとに連絡なしの確認を呼ぶ
+  scheduler:
+    build: .
+    command: >
+      python -c "import time, urllib.request as u;
+      [(u.urlopen(u.Request('http://app:8080/tasks/check-silent', method='POST', headers={'X-Task-Token': 'dev-task-token'}), timeout=30).read(), time.sleep(300)) for _ in iter(int, 1)]"
+    depends_on: [app]
+    restart: unless-stopped
+
+  # Firestore と Firebase Authentication のエミュレータ（画面つき）
+  emulators:
+    build: dev/emulators
+    environment:
+      PROJECT_ID: *project
+    ports:
+      - "4000:4000"   # エミュレータの画面
+      - "4400:4400"   # 画面が使う
+      - "4500:4500"   # 画面が使う（ログ）
+      - "8080:8080"   # Firestore
+      - "9099:9099"   # Authentication（ブラウザのログイン画面が直接つなぐ）
+    volumes: [emulator-data:/data]
+    stop_grace_period: 30s   # 止めるときにデータを書き出す時間
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4400/emulators').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  # Cloud Storage の代わり
+  gcs:
+    image: fsouza/fake-gcs-server:1.52
+    command: ["-scheme", "http", "-port", "4443", "-public-host", "localhost:4443",
+              "-backend", "filesystem", "-filesystem-root", "/storage"]
+    ports: ["4443:4443"]
+    volumes: [gcs-data:/storage]
+
+  # SendGrid の代わり。送ったメールを http://localhost:3000 で見られる
+  sendgrid:
+    image: ghashange/sendgrid-mock:1.12.0
+    environment:
+      API_KEY: SG.dev-only
+    ports: ["3000:3000"]
+
+  # Stripe（段階3から）。テストモードのキーで本物の Stripe を使い、支払い完了などの通知を app へ転送する
+  stripe:
+    image: stripe/stripe-cli:latest
+    profiles: [stripe]
+    command: ["listen", "--forward-to", "app:8080/webhooks/stripe"]
+    environment:
+      STRIPE_API_KEY: ${STRIPE_API_KEY:-}   # 起動時に sk_test_... を渡す（空だと stripe-cli が止まる）
+    depends_on: [app]
+
+volumes:
+  emulator-data:
+  gcs-data:
