@@ -27,7 +27,8 @@ jobs:
           for proj in projects/*/; do
             feat="${proj}02-behavior"
             steps="${proj}tests/steps"
-            if [ -d "$feat" ] && [ -d "$steps" ]; then
+            # feature がまだ1本もない案件（00〜01 段階）は対象外
+            if [ -d "$feat" ] && [ -d "$steps" ] && compgen -G "${feat}/*.feature" > /dev/null; then
               echo "== $proj =="
               python3 bdd/run.py --features "$feat" --steps "$steps" || fail=1
             fi
