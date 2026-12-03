@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, select with context %}
+{% block title %}申込 {{ a.id[:8] }}{% endblock %}
+{% block body %}
+<header class="zg-object-header page-object-header">
+  <nav aria-label="現在の位置"><ol class="zg-breadcrumb"><li><a class="zg-link" href="{{ url_for('applications') }}">申込</a></li><li><span aria-current="page">{{ a.id[:8] }}</span></li></ol></nav>
+  <div class="zg-object-header__row"><div class="zg-object-header__heading">
+    <h1 class="zg-object-header__title">{{ a.proposal.line1 if a.proposal else '' }} {{ a.proposal.line2 if a.proposal else '' }} <span class="zg-tag zg-tag--outline">{{ a.status }}</span></h1>
+    <p class="zg-object-header__subtitle">{{ a.plan_label }}{% if a.plan == 'notice' %}（{{ a.request.kind }}）{% endif %} ・ {{ panel.name if panel else '' }} ・ {{ a.start_date }}{% if a.days > 1 %} 〜 {{ end_date }}{% endif %}</p>
+  </div></div>
+</header>
+{% if age is not none and age >= 5 %}
+<div class="stack"><div class="zg-message-strip zg-message-strip--warning" role="status"><span class="zg-message-strip__icon"><span data-zg-icon="alert"></span></span>
+  <span class="zg-message-strip__text">カードの仮押さえから{{ age }}日たちました。仮押さえは通常7日で切れます。早めに承認か差し戻しをしてください。</span></div></div>
+{% endif %}
+<div class="split">
+<article class="zg-card">
+  <div class="zg-card__header"><div class="zg-card__heading"><h2 class="zg-card__title">表示する内容</h2><p class="zg-card__subtitle">{{ panel.width }}×{{ panel.height }}（実寸の3倍）</p></div></div>
+  <div class="zg-card__content stack">
+    {% if a.proposal %}<img class="led" src="{{ url_for('application_preview', app_id=a.id) }}" width="{{ panel.width * 3 }}" height="{{ panel.height * 3 }}" alt="{{ a.proposal.line1 }} {{ a.proposal.line2 }}">{% endif %}
+    <dl class="zg-kv">
+      <dt>伝えたいこと</dt><dd>{{ a.request.message }}</dd>
+      {% if a.request.shop_name %}<dt>店名</dt><dd>{{ a.request.shop_name }}</dd>{% endif %}
+      <dt>下の帯</dt><dd>{{ a.proposal.band if a.proposal else '' }}</dd>
+      <dt>料金</dt><dd>{{ '{:,}'.format(a.amount) }}円</dd>
+      <dt>メール</dt><dd>{{ a.email or ('消去済み' if a.email_erased else '—') }}</dd>
+      {% if a.reject_reason %}<dt>差し戻しの理由</dt><dd>{{ a.reject_reason }}</dd>{% endif %}
+      {% if display %}<dt>表示物</dt><dd><a class="zg-link" href="{{ url_for('display_show', display_id=display.id) }}">{{ display.title }}</a></dd>{% endif %}
+    </dl>
+  </div>
+</article>
+{% if waiting %}
+<div class="stack">
+  <form method="post" action="{{ url_for('application_approve', app_id=a.id) }}" class="zg-card">
+    {{ csrf() }}
+    <div class="zg-card__header"><div class="zg-card__heading"><h2 class="zg-card__title">承認する</h2>
+      <p class="zg-card__subtitle">支払いを確定し、パネルのドット数で表示物を書き出します。</p></div></div>
+    <div class="form-actions"><button class="zg-button zg-button--emphasized"><span data-zg-icon="check"></span>承認して支払いを確定する</button></div>
+  </form>
+  <form method="post" action="{{ url_for('application_reject', app_id=a.id) }}" class="zg-card">
+    {{ csrf() }}
+    <div class="zg-card__header"><div class="zg-card__heading"><h2 class="zg-card__title">差し戻す</h2>
+      <p class="zg-card__subtitle">請求せず、理由を申込者にメールで伝えます。</p></div></div>
+    <div class="zg-card__content">
+      {% set reason_options = [] %}{% for r in reasons %}{% set _ = reason_options.append((r, r)) %}{% endfor %}
+      {{ select('reason', '理由', reason_options, none, {}, placeholder='選んでください') }}
+    </div>
+    <div class="form-actions"><button class="zg-button zg-button--negative">差し戻す</button></div>
+  </form>
+</div>
+{% endif %}
+</div>
+{% endblock %}

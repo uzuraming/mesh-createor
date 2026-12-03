@@ -1,0 +1,7 @@
+{% extends "apply/_base.html" %}{% block title %}受付を止めています{% endblock %}
+{% block body %}
+<div class="zg-card"><div class="zg-card__content">
+  <h1 class="apply-title">{{ '申込ページを開けません' if message else 'ただいま申込を受け付けていません' }}</h1>
+  <p>{{ message or 'このパネルの申込は準備中です。しばらくたってから、もう一度 QR を読んでください。' }}</p>
+</div></div>
+{% endblock %}

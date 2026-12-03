@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% from "_macros.html" import empty_row with context %}
+{% block title %}申込{% endblock %}
+{% macro app_status(s) -%}
+{% set kind = {'承認待ち': ('critical', 'alert'), '承認': ('positive', 'check-circle'), '表示中': ('positive', 'check-circle'),
+               '差し戻し': ('negative', 'x-circle'), '取り消し': ('negative', 'x-circle')}.get(s) %}
+<span class="zg-object-status{% if kind %} zg-object-status--{{ kind[0] }}{% endif %}">{% if kind %}<span data-zg-icon="{{ kind[1] }}"></span>{% endif %}{{ s }}</span>
+{%- endmacro %}
+{% block body %}
+<div class="page-head"><h1 class="page-title">申込</h1></div>
+<p class="lead">QR からの申込です。内容を確かめて承認すると支払いが確定し、表示物ができます。差し戻すと請求しません。</p>
+<div class="zg-table-wrap">
+<table class="zg-table"><thead><tr><th>表示する文</th><th>状態</th><th>種類</th><th>パネル</th><th>表示する日</th><th class="zg-table__cell--number">料金</th></tr></thead><tbody>
+{% for a in items %}
+<tr><td><a class="zg-link" href="{{ url_for('application_show', app_id=a.id) }}">{{ a.proposal.line1 if a.proposal else '—' }} {{ a.proposal.line2 if a.proposal else '' }}</a>
+    {% set d = age(a) %}{% if d is not none and d >= 5 %}<span class="small" style="color:var(--warning)">カードの仮押さえから{{ d }}日</span>{% endif %}</td>
+  <td>{{ app_status(a.status) }}</td><td>{{ a.plan_label }}{% if a.plan == 'notice' %}（{{ a.request.kind }}）{% endif %}</td>
+  <td>{{ panels[a.panel_id].name if a.panel_id in panels else '—' }}</td>
+  <td>{{ a.start_date }}{% if a.days > 1 %} 〜 {{ end_date(a) }}{% endif %}</td>
+  <td class="zg-table__cell--number">{{ '{:,}'.format(a.amount) }}円</td></tr>
+{% else %}{{ empty_row(6, '申込はまだありません。') }}{% endfor %}
+</tbody></table>
+</div>
+{% endblock %}

@@ -24,8 +24,10 @@ from mmcloud.adapters.mailer import ConsoleMailer  # noqa: E402
 from mmcloud.adapters.memory import (FakeAiClient, FakeRenderer, FixedClock,  # noqa: E402
                                      MemoryAuditLog, MemoryBlobStore, MemoryRepository)
 from mmcloud.domain import text_rules  # noqa: E402
+from mmcloud.adapters.payments import FakePayments  # noqa: E402
+from mmcloud.domain.applications import JST, ApplicationService  # noqa: E402
 from mmcloud.domain.design import DesignService  # noqa: E402
-from mmcloud.domain.errors import Forbidden, LimitReached, ValidationError  # noqa: E402
+from mmcloud.domain.errors import Forbidden, LimitReached, NotFound, ValidationError  # noqa: E402
 from mmcloud.domain.models import ROLE_ZIGEN, Proposal, User  # noqa: E402
 from mmcloud.domain.panels import PanelService  # noqa: E402
 from mmcloud.domain.templates import TemplateCatalog  # noqa: E402
@@ -60,7 +62,12 @@ def _world(ctx):
     w.users = UserService(w.users_repo, w.auditor, clock=w.clock)
     w.panels = PanelService(w.panels_repo, w.sites, w.users_repo, w.auditor, w.mailer, w.clock)
     w.ai_timeout, w.max_regen = 30.0, 5
+    w.applications, w.scans = MemoryRepository(), MemoryRepository()
+    w.payments = FakePayments(MemoryRepository())
     _rebuild_design(w)
+    w.apps = ApplicationService(applications=w.applications, panels=w.panels_repo, scans=w.scans,
+                                design=w.design, payments=w.payments, mailer=w.mailer,
+                                auditor=w.auditor, clock=w.clock)
     ctx.w = w
     ctx.error = None
     return w
@@ -71,13 +78,15 @@ def _rebuild_design(w):
                              catalog=w.catalog, ai=w.ai, renderer=w.renderer, blobs=w.blobs,
                              auditor=w.auditor, clock=w.clock, ai_timeout_seconds=w.ai_timeout,
                              max_regenerations=w.max_regen)
+    if getattr(w, "apps", None) is not None:
+        w.apps.design = w.design
 
 
 def _capture(ctx, fn):
     ctx.error = None
     try:
         return fn()
-    except (ValidationError, Forbidden, LimitReached) as e:
+    except (ValidationError, Forbidden, LimitReached, NotFound) as e:
         ctx.error = e
         return None
 
@@ -118,7 +127,7 @@ def _(ctx, action):
     assert action in actions, f"操作記録: {actions}"
 
 
-@then(r'(?:登録できず|頼めず|書き出せず|変換できず|追加できず|止められず) "(?P<field>[^"]+)" に理由が示される')
+@then(r'(?:登録できず|頼めず|書き出せず|変換できず|追加できず|止められず|申し込めず) "(?P<field>[^"]+)" に理由が示される')
 def _(ctx, field):
     assert isinstance(ctx.error, ValidationError), f"検証エラーになっていない: {ctx.error!r}"
     assert field in ctx.error.errors, f"理由のある項目: {ctx.error.errors}"
@@ -507,3 +516,336 @@ def _(ctx):
     for cls in (MemoryAuditLog, FirestoreAuditLog):
         public = {n for n, _ in inspect.getmembers(cls, inspect.isfunction) if not n.startswith("_")}
         assert public == {"append", "list"}, f"{cls.__name__}: {public}"
+
+
+# ---- QR 申込と支払い（F4, F5） ----------------------------------------------------
+
+PLAN_NAMES = {"お店の告知": "notice", "お祝い": "celebration"}
+AGREE_ALL = {"agree_rules": "1", "agree_law": "1", "agree_refund": "1"}
+AGREE_LABELS = {"内容の基準": "agree_rules", "特定商取引法に基づく表記": "agree_law",
+                "返金の決まり": "agree_refund"}
+
+
+def _jst(text):
+    return datetime.strptime(text, "%Y-%m-%d %H:%M").replace(tzinfo=JST).astimezone(timezone.utc)
+
+
+@given(r'今は日本時間 "(?P<at>[^"]+)" である')
+def _(ctx, at):
+    w = _world(ctx)
+    w.clock._now = _jst(at)
+
+
+@given(r'QR のあるパネル "(?P<name>[^"]+)"（(?P<w_>\d+)×(?P<h>\d+)）がある')
+def _(ctx, name, w_, h):
+    w = ctx.w
+    w.qr_admin = w.users.create("system", email="qr-setup@example.com", display_name="準備",
+                                role=ROLE_ZIGEN)
+    w.site = w.panels.create_site(w.qr_admin, name="テスト商店街")
+    panel = w.panels.register(w.qr_admin, _panel_data(w, name=name, width=w_, height=h))
+    ctx.panel = w.apps.issue_qr(w.qr_admin, panel.id)
+
+
+@given(r'承認する ZIGEN の管理者 "(?P<email>[^"]+)" がいる')
+def _(ctx, email):
+    ctx.admin = ctx.w.users.create("system", email=email, display_name="管理者", role=ROLE_ZIGEN)
+
+
+def _token(ctx):
+    return ctx.w.panels_repo.get(ctx.panel.id).qr_token
+
+
+@when(r'パネル "(?P<name>[^"]+)" の QR を (?P<n>\d+) 回読む')
+def _(ctx, name, n):
+    for _ in range(int(n)):
+        ctx.opened = ctx.w.apps.record_scan(_token(ctx))
+
+
+@then(r'申込ページはパネル "(?P<name>[^"]+)" のものである')
+def _(ctx, name):
+    assert ctx.opened.name == name
+
+
+@then(r'パネル "(?P<name>[^"]+)" の QR 読取数は (?P<n>\d+) である')
+def _(ctx, name, n):
+    assert ctx.w.apps.scan_count(_panel(ctx.w, name).id) == int(n)
+
+
+@given(r'パネル "(?P<name>[^"]+)" の今の QR を控えておく')
+def _(ctx, name):
+    ctx.old_token = _token(ctx)
+
+
+@when(r'ZIGEN がパネル "(?P<name>[^"]+)" の QR を作り直す')
+def _(ctx, name):
+    ctx.w.apps.issue_qr(ctx.admin, _panel(ctx.w, name).id)
+
+
+@then(r'控えておいた QR では申込ページが開かない')
+def _(ctx):
+    _capture(ctx, lambda: ctx.w.apps.record_scan(ctx.old_token))
+    assert isinstance(ctx.error, NotFound), ctx.error
+
+
+@then(r'新しい QR では申込ページが開く')
+def _(ctx):
+    assert ctx.w.apps.record_scan(_token(ctx)).id == ctx.panel.id
+
+
+def _start(ctx, plan, kind, message, client="me"):
+    data = {"plan": PLAN_NAMES[plan], "kind": kind, "message": message,
+            "shop_name": "" if plan == "お祝い" else "山田商店", "address_or_url": "札幌市中央区"}
+    return ctx.w.apps.start(_token(ctx), data, client_key=client)
+
+
+@step(r'"(?P<plan>[^"]+)" を種類 "(?P<kind>[^"]*)" と文 "(?P<message>[^"]*)" で申し込み始め(?:る|ている)')
+def _(ctx, plan, kind, message):
+    ctx.app = ctx.draft = _capture(ctx, lambda: _start(ctx, plan, kind, message))
+
+
+@when(r'"お祝い" を文 "(?P<message>[^"]*)" で、帯を空けて申し込み始める')
+def _(ctx, message):
+    data = {"plan": PLAN_NAMES["お祝い"], "message": message, "address_or_url": ""}
+    ctx.app = ctx.draft = _capture(ctx, lambda: ctx.w.apps.start(_token(ctx), data, client_key="me"))
+
+
+@then(r'申込は (?P<days>\d+) 日間、(?P<amount>\d+) 円である')
+def _(ctx, days, amount):
+    assert (ctx.app.days, ctx.app.amount) == (int(days), int(amount)), (ctx.app.days, ctx.app.amount)
+
+
+@when(r'案を (?P<n>\d+) 回作り直す')
+def _(ctx, n):
+    _capture(ctx, lambda: [ctx.w.apps.regenerate(ctx.app.id) for _ in range(int(n))])
+
+
+@when(r'案をもう1回作り直す')
+def _(ctx):
+    _capture(ctx, lambda: ctx.w.apps.regenerate(ctx.app.id))
+
+
+@then(r'作り直せる')
+def _(ctx):
+    assert ctx.error is None, ctx.error
+
+
+@then(r'作り直せないと断られる')
+def _(ctx):
+    assert isinstance(ctx.error, LimitReached), ctx.error
+
+
+def _options(ctx, app=None):
+    app = ctx.w.apps.get((app or ctx.app).id)
+    return {o.date: o.available for o in ctx.w.apps.day_options(app)}
+
+
+@then(r'選べる最初の日は "(?P<d>[^"]+)" である')
+def _(ctx, d):
+    assert list(_options(ctx))[0] == d, list(_options(ctx))[0]
+
+
+@then(r'選べる最後の日は "(?P<d>[^"]+)" である')
+def _(ctx, d):
+    assert list(_options(ctx))[-1] == d, list(_options(ctx))[-1]
+
+
+@when(r'表示する日に "(?P<d>[^"]+)" を選ぶ')
+def _(ctx, d):
+    _capture(ctx, lambda: ctx.w.apps.choose_date(ctx.app.id, d))
+
+
+@then(r'(?P<other>ほかの人には )?"(?P<d>[^"]+)" (?:は|が)(?:また)?(?P<ok>選べる|選べない)')
+def _(ctx, other, d, ok):
+    if other:
+        probe = _start(ctx, "お祝い", "お祝い", "おめでとう", client="probe-" + new_id_short())
+        got = _options(ctx, probe).get(d, False)
+    else:
+        got = _options(ctx).get(d, False)
+    assert got == (ok == "選べる"), f"{d}: {got}"
+
+
+def new_id_short():
+    import uuid
+    return uuid.uuid4().hex[:8]
+
+
+def _pay_flow(ctx, plan, d, email, client):
+    w = ctx.w
+    app = _start(ctx, plan, "お祝い" if plan == "お祝い" else "セール", "おめでとう", client=client)
+    w.apps.choose(app.id, 0)
+    w.apps.choose_date(app.id, d)
+    w.apps.checkout(app.id, email=email, agreements=AGREE_ALL, success_url="/ok", cancel_url="/ng")
+    return w.apps.get(app.id)
+
+
+@given(r'ほかの人が "(?P<plan>[^"]+)" を "(?P<d>[^"]+)" で申し込み、受け付けられている')
+def _(ctx, plan, d):
+    app = _pay_flow(ctx, plan, d, "other@example.com", "other-" + new_id_short())
+    ctx.w.payments.authorize(app.checkout_id)
+    assert ctx.w.apps.confirm_payment(app.id).status == "承認待ち"
+
+
+@given(r'"(?P<plan>[^"]+)" を種類 "(?P<kind>[^"]+)" と文 "(?P<message>[^"]+)" で申し込み、案1と "(?P<d>[^"]+)" を選んでいる')
+def _(ctx, plan, kind, message, d):
+    ctx.app = _start(ctx, plan, kind, message)
+    ctx.w.apps.choose(ctx.app.id, 0)
+    ctx.w.apps.choose_date(ctx.app.id, d)
+
+
+@when(r'メールアドレス "(?P<email>[^"]*)" で ?(?:"(?P<skip>[^"]+)" 以外|すべて)に同意して支払いへ進む')
+def _(ctx, email, skip):
+    agreements = dict(AGREE_ALL)
+    if skip:
+        agreements.pop(AGREE_LABELS[skip])
+    ctx.checkout_url = _capture(ctx, lambda: ctx.w.apps.checkout(
+        ctx.app.id, email=email, agreements=agreements, success_url="/ok", cancel_url="/ng"))
+
+
+@then(r'支払い画面が開く')
+def _(ctx):
+    assert ctx.error is None, ctx.error
+    assert ctx.checkout_url.startswith("/pay/fake/"), ctx.checkout_url
+
+
+@given(r'"(?P<plan>[^"]+)" を種類 "(?P<kind>[^"]+)" と文 "(?P<message>[^"]+)" で申し込み、"(?P<email>[^"]+)" で支払いへ進んでいる')
+def _(ctx, plan, kind, message, email):
+    ctx.app = _start(ctx, plan, kind, message)
+    ctx.w.apps.choose(ctx.app.id, 0)
+    ctx.w.apps.choose_date(ctx.app.id, "2026-12-10")
+    ctx.w.apps.checkout(ctx.app.id, email=email, agreements=AGREE_ALL, success_url="/ok",
+                        cancel_url="/ng")
+
+
+@when(r'カードで支払う')
+def _(ctx):
+    app = ctx.w.apps.get(ctx.app.id)
+    ctx.w.payments.authorize(app.checkout_id)
+    ctx.app = ctx.w.apps.confirm_payment(app.id)
+
+
+@when(r'支払いの知らせがもう一度届く')
+def _(ctx):
+    ctx.app = ctx.w.apps.confirm_payment(ctx.app.id)
+
+
+@then(r'申込は "(?P<status>[^"]+)" である')
+def _(ctx, status):
+    got = ctx.w.apps.get(ctx.app.id).status
+    assert got == status, got
+
+
+def _mails(ctx, email, subject):
+    return [m for m in ctx.w.mailer.sent if email in m[0] and subject in m[1]]
+
+
+@then(r'"(?P<email>[^"]+)" に "(?P<subject>[^"]+)" のメールが (?P<n>\d+) 通届(?:く|き "(?P<text>[^"]+)" が書かれている)')
+def _(ctx, email, subject, n, text):
+    mails = _mails(ctx, email, subject)
+    assert len(mails) == int(n), f"{len(mails)} 通: {[m[1] for m in ctx.w.mailer.sent]}"
+    if text:
+        assert all(text in body for _, _, body in mails)
+
+
+def _payment_state(ctx):
+    return ctx.w.payments.state_of(ctx.app.id)
+
+
+@then(r'支払いはまだ確定していない')
+def _(ctx):
+    assert _payment_state(ctx) == "authorized", _payment_state(ctx)
+
+
+@then(r'支払いが確定している')
+def _(ctx):
+    assert _payment_state(ctx) == "captured", _payment_state(ctx)
+
+
+@then(r'支払いは取り消されている')
+def _(ctx):
+    assert _payment_state(ctx) == "canceled", _payment_state(ctx)
+
+
+def _waiting_app(ctx, email, plan, d):
+    ctx.app = _pay_flow(ctx, plan, d, email, "me")
+    ctx.w.payments.authorize(ctx.app.checkout_id)
+    ctx.app = ctx.w.apps.confirm_payment(ctx.app.id)
+    assert ctx.app.status == "承認待ち"
+
+
+@given(r'"(?P<email>[^"]+)" の "(?P<plan>[^"]+)" の申込が "(?P<d>[^"]+)" で承認待ちになっている')
+def _(ctx, email, plan, d):
+    _waiting_app(ctx, email, plan, d)
+
+
+@given(r'"(?P<email>[^"]+)" の "(?P<plan>[^"]+)" の申込が "(?P<d>[^"]+)" で承認されている')
+def _(ctx, email, plan, d):
+    _waiting_app(ctx, email, plan, d)
+    ctx.app = ctx.w.apps.approve(ctx.admin, ctx.app.id)
+
+
+@when(r'ZIGEN が申込を承認する')
+def _(ctx):
+    _capture(ctx, lambda: ctx.w.apps.approve(ctx.admin, ctx.app.id))
+
+
+@when(r'ZIGEN が "(?P<reason>[^"]*)" を理由に申込を差し戻す')
+def _(ctx, reason):
+    _capture(ctx, lambda: ctx.w.apps.reject(ctx.admin, ctx.app.id, reason))
+
+
+@then(r'パネル "(?P<name>[^"]+)" のドット数の表示物ができている')
+def _(ctx, name):
+    app = ctx.w.apps.get(ctx.app.id)
+    display = ctx.w.displays.get(app.display_id)
+    panel = _panel(ctx.w, name)
+    assert [(r.width, r.height) for r in display.renditions] == [(panel.width, panel.height)]
+    assert display.category == "お祝い"
+
+
+@step(r'日本時間 "(?P<at>[^"]+)" に毎日の処理が動く')
+def _(ctx, at):
+    ctx.w.clock._now = _jst(at)
+    ctx.w.apps.run_daily()
+
+
+@step(r'同じ端末から "(?P<plan>[^"]+)" を (?P<n>\d+) 回申し込み始める')
+def _(ctx, plan, n):
+    ctx.started = [_capture(ctx, lambda: _start(ctx, plan, "お祝い", "おめでとう", client="same"))
+                   for _ in range(int(n))]
+
+
+@then(r'(?P<n>\d+) 件とも受け付けられる')
+def _(ctx, n):
+    assert len([a for a in ctx.started if a is not None]) == int(n)
+
+
+@step(r'同じ端末からもう1回申し込み始める')
+def _(ctx):
+    ctx.app = _capture(ctx, lambda: _start(ctx, "お祝い", "お祝い", "おめでとう", client="same"))
+
+
+@then(r'申込が続いたと断られる')
+def _(ctx):
+    assert isinstance(ctx.error, LimitReached), ctx.error
+
+
+@then(r'受け付けられる')
+def _(ctx):
+    assert ctx.error is None and ctx.app is not None, ctx.error
+
+
+@then(r'申込のメールアドレスはまだ残っている')
+def _(ctx):
+    assert ctx.w.apps.get(ctx.app.id).email == "hanako@example.com"
+
+
+@then(r'申込のメールアドレスは消えている')
+def _(ctx):
+    app = ctx.w.apps.get(ctx.app.id)
+    assert app.email == "" and app.email_erased
+
+
+@then(r'申込の記録は残っている')
+def _(ctx):
+    app = ctx.w.apps.get(ctx.app.id)
+    assert app.status == "終了" and app.amount == 1000 and app.start_date == "2026-12-10"

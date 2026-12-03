@@ -1,0 +1,27 @@
+{% extends "apply/_base.html" %}{% from "_macros.html" import csrf with context %}{% from "apply/_macros.html" import errors_strip %}
+{% block title %}表示する日を選ぶ{% endblock %}
+{% block body %}
+<h1 class="apply-title">表示する日を選ぶ</h1>
+<p class="lead">{% if a.days > 1 %}選んだ日から{{ a.days }}日間表示します。{% else %}選んだ1日だけ表示します。{% endif %}
+  {{ settings.lead_days }}日後から選べます。埋まっている日は選べません。</p>
+{{ errors_strip(errors) }}
+<form method="post" class="zg-card form-card">
+  {{ csrf() }}
+  <div class="zg-card__content">
+    <div class="day-grid" role="radiogroup" aria-label="表示する日">
+      {% for o in options %}
+      {% set d = o.date %}{% set wd = '月火水木金土日'[d|weekday] %}
+      <label class="day{% if not o.available %} day--full{% endif %}">
+        <input type="radio" name="start_date" value="{{ d }}" {% if a.start_date == d %}checked{% endif %} {% if not o.available %}disabled{% endif %} required>
+        <span class="day__body"><span class="day__date">{{ d[5:7]|int }}/{{ d[8:10]|int }}</span><span class="day__wd">（{{ wd }}）</span>
+          <span class="day__state">{{ '空き' if o.available else '埋まり' }}</span></span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="form-actions">
+    <a class="zg-button zg-button--transparent" href="{{ url_for('apply_design', app_id=a.id) }}">案に戻る</a>
+    <button class="zg-button zg-button--emphasized">この日で確認へ進む</button>
+  </div>
+</form>
+{% endblock %}

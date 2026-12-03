@@ -111,6 +111,8 @@ class Panel(Record):
     current_display_id: Optional[str] = None
     device_version: Optional[str] = None
     silent_alerted: bool = False  # 「連絡なし」をメール済みか（連続送信しないため）
+    # QR 申込（F4）。読むと /q/<qr_token> が開く。作り直すと前の QR は使えなくなる
+    qr_token: Optional[str] = None
     created_at: datetime = field(default_factory=utcnow)
     updated_at: datetime = field(default_factory=utcnow)
 
@@ -229,6 +231,89 @@ class Display(Record):
             data["proposal"] = Proposal.from_dict(data["proposal"])
         data["renditions"] = [Rendition.from_dict(r) for r in data.get("renditions", [])]
         return super().from_dict(data)
+
+
+# ---- QR 申込（F4, F5） ----------------------------------------------------------
+
+# 申込のプラン（FR-302）。お店の告知は1週間、個人のお祝いは1日
+PLAN_NOTICE = "notice"
+PLAN_CELEBRATION = "celebration"
+PLANS = {PLAN_NOTICE: ("お店の告知", 7), PLAN_CELEBRATION: ("お祝い", 1)}
+# QR で申し込める種類。企業広告は広告主の窓口（段階4）から
+NOTICE_KINDS = ("セール", "新商品", "開店", "行事", "季節")
+
+# 申込の状態。利用者にメールで知らせるのは 承認待ち（受付）・承認・表示中（表示開始）・差し戻し・取り消し（FR-404）
+APP_DRAFT = "作成中"
+APP_PAYING = "支払い待ち"      # Stripe Checkout へ進んだ。日付を一時的に押さえる
+APP_WAITING = "承認待ち"       # 支払い（カードの仮押さえ）が済んだ＝受付
+APP_APPROVED = "承認"          # 支払いを確定した
+APP_SHOWING = "表示中"         # 表示する日になった＝表示開始
+APP_ENDED = "終了"
+APP_REJECTED = "差し戻し"      # 請求しない（FR-502）
+APP_CANCELLED = "取り消し"     # 支払いの間に日付が埋まった（Q-28 の仮の扱い）
+APP_FINAL = (APP_ENDED, APP_REJECTED, APP_CANCELLED)
+
+
+@dataclass
+class Application(Record):
+    """QR からの申込。ログインなしで作られ、メールアドレスだけを個人情報として持つ（NFR-06）。"""
+
+    id: str
+    panel_id: str
+    plan: str
+    request: DesignRequest
+    proposals: list[Proposal]
+    chosen: Optional[int] = None
+    regenerations: int = 0
+    ai_failed: bool = False
+    start_date: Optional[str] = None     # 表示する最初の日（日本時間、YYYY-MM-DD）
+    days: int = 1
+    email: str = ""
+    amount: int = 0                      # 円
+    status: str = APP_DRAFT
+    hold_until: Optional[datetime] = None
+    checkout_id: str = ""
+    payment_id: str = ""
+    client_key: str = ""                 # 連続投稿の制限用。IP アドレスそのものは持たない
+    display_id: Optional[str] = None
+    reject_reason: str = ""
+    decided_by: str = ""
+    decided_at: Optional[datetime] = None
+    authorized_at: Optional[datetime] = None
+    notified: list[str] = field(default_factory=list)  # メールを送った状態（同じ知らせを2通送らない）
+    email_erased: bool = False
+    created_at: datetime = field(default_factory=utcnow)
+    updated_at: datetime = field(default_factory=utcnow)
+
+    DATETIME_FIELDS: ClassVar[tuple[str, ...]] = ("hold_until", "decided_at", "authorized_at",
+                                                  "created_at", "updated_at")
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        data = dict(data)
+        data["request"] = DesignRequest.from_dict(data["request"])
+        data["proposals"] = [Proposal.from_dict(p) for p in data.get("proposals", [])]
+        return super().from_dict(data)
+
+    @property
+    def plan_label(self) -> str:
+        return PLANS[self.plan][0]
+
+    @property
+    def proposal(self) -> Optional[Proposal]:
+        if self.chosen is None or not 0 <= self.chosen < len(self.proposals):
+            return None
+        return self.proposals[self.chosen]
+
+
+@dataclass
+class QrScan(Record):
+    """パネルごと・日ごとの QR 読取数（FR-401, FR-803）。id は「パネル id:日付」。"""
+
+    id: str
+    panel_id: str
+    date: str
+    count: int = 0
 
 
 # ---- 操作記録（FR-1003） ------------------------------------------------------

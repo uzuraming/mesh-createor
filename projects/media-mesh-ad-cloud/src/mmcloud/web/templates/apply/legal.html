@@ -1,0 +1,26 @@
+{% extends "apply/_base.html" %}
+{% set titles = {'rules': '内容の基準', 'law': '特定商取引法に基づく表記', 'refund': '返金の決まり'} %}
+{% block title %}{{ titles[section] }}{% endblock %}
+{% block body %}
+<h1 class="apply-title">{{ titles[section] }}</h1>
+<div class="zg-card form-card"><div class="zg-card__content">
+{% if section == 'rules' %}
+  <p>次のような内容は表示できません。内容を確かめてから承認します。</p>
+  <ul>{% for r in legal.content_rules %}<li>{{ r }}</li>{% endfor %}</ul>
+{% elif section == 'law' %}
+  <dl class="zg-kv legal-kv">
+    <dt>販売事業者</dt><dd>{{ legal.seller }}</dd>
+    <dt>運営責任者</dt><dd>{{ legal.representative }}</dd>
+    <dt>所在地</dt><dd>{{ legal.address }}</dd>
+    <dt>電話番号</dt><dd>{{ legal.phone }}</dd>
+    <dt>メールアドレス</dt><dd>{{ legal.email }}</dd>
+    <dt>販売価格</dt><dd>{{ legal.price_note }}</dd>
+    <dt>支払いの時期と方法</dt><dd>{{ legal.payment_timing }}</dd>
+    <dt>役務の提供時期</dt><dd>{{ legal.delivery }}</dd>
+    <dt>返金</dt><dd>{{ legal.refund }}</dd>
+  </dl>
+{% else %}
+  <p>{{ legal.refund }}</p>
+{% endif %}
+</div></div>
+{% endblock %}

@@ -43,18 +43,25 @@ services:
       MAIL_FROM: noreply@mmcloud.local
       # AI
       MMCLOUD_AI: fake
+      # 支払い（QR 申込）。キーがなければ「テスト用の支払い画面」で済ませる
+      # 本物の Stripe（テストモード）: MMCLOUD_PAYMENT=stripe STRIPE_API_KEY=sk_test_... docker compose --profile stripe up
+      MMCLOUD_PAYMENT: ${MMCLOUD_PAYMENT:-fake}
+      STRIPE_SECRET_KEY: ${STRIPE_API_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}   # stripe-cli のログに出る whsec_...（なくても戻り画面で確かめる）
+      MMCLOUD_PUBLIC_URL: http://localhost:8000          # QR に載せる URL の頭
     depends_on:
       emulators: { condition: service_healthy }
       gcs: { condition: service_started }
       sendgrid: { condition: service_started }
     restart: unless-stopped
 
-  # Cloud Scheduler の代わり：5分ごとに連絡なしの確認を呼ぶ
+  # Cloud Scheduler の代わり：5分ごとに連絡なしの確認と、申込の毎日の処理（何度呼んでも同じ結果になる）を呼ぶ
   scheduler:
     build: .
     command: >
       python -c "import time, urllib.request as u;
-      [(u.urlopen(u.Request('http://app:8080/tasks/check-silent', method='POST', headers={'X-Task-Token': 'dev-task-token'}), timeout=30).read(), time.sleep(300)) for _ in iter(int, 1)]"
+      call = lambda p: u.urlopen(u.Request('http://app:8080' + p, method='POST', headers={'X-Task-Token': 'dev-task-token'}), timeout=30).read();
+      [(call('/tasks/check-silent'), call('/tasks/daily'), time.sleep(300)) for _ in iter(int, 1)]"
     depends_on: [app]
     restart: unless-stopped
 

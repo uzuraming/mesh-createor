@@ -1,0 +1,33 @@
+{% extends "apply/_base.html" %}{% from "_macros.html" import field, csrf, checkbox with context %}{% from "apply/_macros.html" import errors_strip, summary %}
+{% block title %}確認して支払う{% endblock %}
+{% block body %}
+<h1 class="apply-title">確認して支払う</h1>
+{{ errors_strip(errors) }}
+<div class="zg-card form-card">
+  <div class="zg-card__content">
+    <img class="led" src="{{ url_for('apply_preview', app_id=a.id, index=a.chosen) }}" width="{{ panel.width * 2 }}" height="{{ panel.height * 2 }}" alt="選んだ案：{{ a.proposal.line1 }} {{ a.proposal.line2 }}">
+    {{ summary(a, end_date) }}
+    <p class="small"><a class="zg-link" href="{{ url_for('apply_design', app_id=a.id) }}">案を変える</a> ・ <a class="zg-link" href="{{ url_for('apply_date', app_id=a.id) }}">日付を変える</a></p>
+  </div>
+</div>
+<form method="post" class="zg-card form-card">
+  {{ csrf() }}
+  <div class="zg-card__content stack">
+    {{ field('email', 'メールアドレス', values, errors, type='email', attrs='autocomplete="email" inputmode="email"', hint='受付・承認・表示開始のお知らせと領収に使います。ほかの目的には使いません。') }}
+    <div class="zg-form-item" role="group" aria-labelledby="l-agree">
+      <span class="zg-form-label zg-form-label--required" id="l-agree">読んで同意する</span>
+      <div class="checks">
+        {% for key, label in agreements.items() %}
+        <label class="zg-checkbox"><input type="checkbox" name="{{ key }}" value="1" {% if values.get(key) %}checked{% endif %}><span class="zg-checkbox__box"><span data-zg-icon="check"></span></span>
+          <span><a class="zg-link" href="{{ url_for('legal', section={'agree_rules': 'rules', 'agree_law': 'law', 'agree_refund': 'refund'}[key]) }}" target="_blank" rel="noopener">{{ label }}</a>に同意する</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="zg-message-strip zg-message-strip--information" role="status"><span class="zg-message-strip__icon"><span data-zg-icon="info"></span></span>
+      <span class="zg-message-strip__text">支払いは、内容を確かめて承認したときに確定します。承認できなかったときは請求しません。</span></div>
+  </div>
+  <div class="form-actions">
+    <button class="zg-button zg-button--emphasized">{{ '{:,}'.format(a.amount) }}円を支払う</button>
+  </div>
+</form>
+{% endblock %}

@@ -52,6 +52,32 @@ class BlobStore(Protocol):
     def get(self, path: str) -> bytes: ...
 
 
+class Checkout:
+    """支払い画面（Stripe Checkout）を開いた結果。"""
+
+    def __init__(self, id: str, url: str):
+        self.id = id
+        self.url = url
+
+
+class CheckoutStatus:
+    """authorized: カードの仮押さえが済んだ（まだ請求は確定していない）。"""
+
+    def __init__(self, authorized: bool, payment_id: str = ""):
+        self.authorized = authorized
+        self.payment_id = payment_id
+
+
+class PaymentGateway(Protocol):
+    """支払い（F5）。承認で確定し、差し戻しなら請求しない（FR-502）ので、仮押さえ→確定／取り消しの形にする。"""
+
+    def create_checkout(self, *, reference: str, amount: int, description: str, email: str,
+                        success_url: str, cancel_url: str, expires_at: datetime) -> Checkout: ...
+    def checkout_status(self, checkout_id: str) -> CheckoutStatus: ...
+    def capture(self, payment_id: str) -> None: ...
+    def cancel(self, payment_id: str) -> None: ...
+
+
 class Renderer(Protocol):
     """パネルのドット数に合わせて書き出す（FR-205, FR-207）。template は TemplateDef。"""
 

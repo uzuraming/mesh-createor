@@ -77,7 +77,7 @@ class DesignService:
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=4)
 
     # ---- 入力 --------------------------------------------------------------
-    def validate_request(self, data: dict) -> DesignRequest:
+    def validate_request(self, data: dict, kinds: Iterable[str] = KINDS) -> DesignRequest:
         req = DesignRequest(
             kind=str(data.get("kind", "")).strip(),
             message=text_rules.normalize(str(data.get("message", ""))),
@@ -86,7 +86,7 @@ class DesignService:
             period=text_rules.normalize(str(data.get("period", ""))),
         )
         errors = {}
-        if req.kind not in KINDS:
+        if req.kind not in tuple(kinds):
             errors["kind"] = "種類を選んでください"
         if not req.message:
             errors["message"] = "伝えたいことを入れてください"
@@ -130,6 +130,10 @@ class DesignService:
         if draft is None:
             raise NotFound("案が見つかりません")
         return draft
+
+    def propose(self, request: DesignRequest) -> tuple[list[Proposal], bool]:
+        """案を作る（ログインなしの QR 申込からも使う）。(案, AI がうまくいかなかったか)"""
+        return self._generate(request)
 
     def _generate(self, request: DesignRequest) -> tuple[list[Proposal], bool]:
         """AI の案のうち決まりを守ったものを使い、足りない分を型だけの案で埋める。"""
@@ -257,12 +261,17 @@ class DesignService:
         proposal = self.edit(draft, index, edits)
         seconds = self._check_seconds(seconds)
         sizes = self._target_sizes(panel_ids)
+        return self.render_display(actor.id, draft.request, proposal, sizes, seconds)
+
+    def render_display(self, actor_id: str, request: DesignRequest, proposal: Proposal,
+                       sizes: list[tuple[int, int]], seconds: int, **audit_detail) -> Display:
+        """案を表示物にして書き出す。権限の確認は呼ぶ側で済ませておく。"""
         template = self.catalog.get(proposal.template)
         display = Display(
-            id=new_id(), created_by=actor.id, kind=draft.request.kind,
-            category=category_for_kind(draft.request.kind),
+            id=new_id(), created_by=actor_id, kind=request.kind,
+            category=category_for_kind(request.kind),
             title=f"{proposal.line1} {proposal.line2}".strip(), source=proposal.source,
-            request=draft.request, proposal=proposal, seconds=seconds,
+            request=request, proposal=proposal, seconds=seconds,
             created_at=self.clock.now(),
         )
         for w, h in sizes:
@@ -270,9 +279,9 @@ class DesignService:
             mp4 = self.renderer.render_video(proposal, template, w, h, seconds)
             display.renditions.append(self._store(display.id, w, h, png, mp4))
         self.displays.save(display)
-        self.auditor.record(actor.id, "display.create", "display", display.id,
+        self.auditor.record(actor_id, "display.create", "display", display.id,
                             kind=display.kind, category=display.category,
-                            sizes=[f"{w}x{h}" for w, h in sizes])
+                            sizes=[f"{w}x{h}" for w, h in sizes], **audit_detail)
         return display
 
     def upload(self, actor: User, *, data: bytes, filename: str, title: str,

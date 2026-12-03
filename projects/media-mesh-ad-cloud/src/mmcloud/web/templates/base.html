@@ -34,8 +34,8 @@
 <div class="app">
   {% if me %}
   {% set ep = request.endpoint or '' %}
-  {% macro nav(endpoint, label, icon, current) -%}
-  <a class="zg-side-nav__item" href="{{ url_for(endpoint) }}" {% if current %}aria-current="page"{% endif %}><span class="zg-side-nav__icon"><span data-zg-icon="{{ icon }}"></span></span><span class="zg-side-nav__label">{{ label }}</span></a>
+  {% macro nav(endpoint, label, icon, current, count=0) -%}
+  <a class="zg-side-nav__item" href="{{ url_for(endpoint) }}" {% if current %}aria-current="page"{% endif %}><span class="zg-side-nav__icon"><span data-zg-icon="{{ icon }}"></span></span><span class="zg-side-nav__label">{{ label }}</span>{% if count %}<span class="zg-counter zg-counter--attention" aria-label="承認待ち {{ count }}件">{{ count }}</span>{% endif %}</a>
   {%- endmacro %}
   <nav class="zg-side-nav" aria-label="メインメニュー">
     <div class="zg-side-nav__group">運用</div>
@@ -43,6 +43,7 @@
     {{ nav('sites', '設置先', 'pin', ep == 'sites') }}
     {{ nav('design_new', 'AIで作る', 'bulb', ep.startswith('design')) }}
     {{ nav('displays', '表示物', 'layers', ep.startswith('display')) }}
+    {{ nav('applications', '申込', 'file', ep.startswith('application'), waiting_applications) }}
     <div class="zg-side-nav__group">管理</div>
     {{ nav('users', '利用者', 'user', ep.startswith('user')) }}
     {{ nav('audit', '操作記録', 'clock', ep == 'audit') }}

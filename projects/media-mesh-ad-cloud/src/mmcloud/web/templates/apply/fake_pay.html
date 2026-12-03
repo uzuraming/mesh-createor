@@ -1,0 +1,16 @@
+{% extends "apply/_base.html" %}{% from "_macros.html" import csrf with context %}
+{% block title %}テスト用の支払い{% endblock %}
+{% block body %}
+<div class="zg-card form-card">
+  <div class="zg-card__header"><div class="zg-card__heading"><h1 class="zg-card__title apply-title">テスト用の支払い画面</h1>
+    <p class="zg-card__subtitle">本番ではここが Stripe の支払い画面になります。カードの情報は入れません。</p></div></div>
+  <div class="zg-card__content"><dl class="zg-kv">
+    <dt>内容</dt><dd>{{ co.description }}</dd><dt>金額</dt><dd>{{ '{:,}'.format(co.amount) }}円</dd><dt>メール</dt><dd>{{ co.email }}</dd>
+  </dl></div>
+  <form method="post" class="form-actions">
+    {{ csrf() }}
+    <a class="zg-button zg-button--transparent" href="{{ co.cancel_url }}">支払わずに戻る</a>
+    <button class="zg-button zg-button--emphasized">支払ったことにする（テスト）</button>
+  </form>
+</div>
+{% endblock %}

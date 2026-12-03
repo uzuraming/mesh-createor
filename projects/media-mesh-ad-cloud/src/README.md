@@ -1,6 +1,7 @@
-# Media Mesh 広告配信クラウド（段階1）
+# Media Mesh 広告配信クラウド（段階1＋QR 申込）
 
 段階1で作るもの：**F1 パネル管理、F2 AI の表示づくり、F10 利用者管理（ZIGEN のみ）**。
+段階3から先に、**QR 申込と支払い（F4・F5）**を仮置きの値で作った（ADR-0004、下の「QR 申込」）。
 AI で作った動画をダウンロードし、既存製品の「プログラムアップロード」から登録して流す。
 機械がクラウドへ取りに行く仕組みは段階2で入れる。
 
@@ -12,6 +13,7 @@ mmcloud/
 │   ├── panels.py     F1 パネル登録・状態一覧・連絡なし検知
 │   ├── design.py     F2 AI 案3つ・型だけの案・手直し・書き出し・持ち込み素材
 │   ├── users.py      F10 アカウント・権限・操作記録
+│   ├── applications.py F4・F5 QR 申込・日付の押さえ・承認／差し戻し・毎日の処理
 │   ├── templates.py  絵柄の型（11種＋JSON を置けば追加）
 │   ├── text_rules.py 1行目6文字・2行目7文字・帯
 │   └── ports.py      外のサービスとの差し替え口
@@ -21,8 +23,9 @@ mmcloud/
 │   ├── auth.py       Firebase Authentication（本番）／開発用ログイン
 │   ├── renderer.py   Pillow + ffmpeg でドット数どおりに書き出す
 │   ├── mailer.py     SendGrid（Web API v3）／ログに出すだけ
+│   ├── payments.py   Stripe Checkout（カードの仮押さえ）／テスト用の支払い画面
 │   └── memory.py     手元・テスト用の代わり
-├── web/         管理画面（Flask）。見た目は ZIGEN のデザインシステム（static/zigen/、ADR-0003）
+├── web/         管理画面（Flask）と QR 申込画面（apply.py、templates/apply/）。見た目は ZIGEN のデザインシステム（static/zigen/、ADR-0003）
 ├── config.py    環境変数から部品を組み立てる（一覧は先頭の表）
 ├── wsgi.py      Cloud Run の入口
 └── cli.py       最初の管理者を作るコマンド
@@ -50,15 +53,38 @@ docker compose up --build
 | Firestore、Firebase Authentication | Firebase のエミュレータ（`dev/emulators`） |
 | Cloud Storage | fake-gcs-server |
 | SendGrid | sendgrid-mock |
-| Cloud Scheduler | 5分ごとに連絡なしの確認を呼ぶだけのコンテナ |
+| Cloud Scheduler | 5分ごとに連絡なしの確認と、申込の毎日の処理を呼ぶだけのコンテナ |
 | Gemini | 代わりはない。決まった案を返す偽物（`MMCLOUD_AI=fake`） |
-| Stripe（段階3） | テストモードのキーで本物を使い、Stripe CLI が通知を転送する。`STRIPE_API_KEY=sk_test_... docker compose --profile stripe up` |
+| Stripe | キーがなければ「テスト用の支払い画面」（`MMCLOUD_PAYMENT=fake`）。本物のテストモードは `MMCLOUD_PAYMENT=stripe STRIPE_API_KEY=sk_test_... docker compose --profile stripe up`（Stripe CLI が通知を転送する） |
 
 - データを消して最初からやり直す: `docker compose down -v`
 - Firestore のデータは、エミュレータを止めるときに書き出して次の起動で読み込む。`docker compose kill` で止めると書き出されない
 - Docker Hub の取得回数制限（429）に当たったら、`mirror.gcr.io/library/python:3.13-slim` のように
   Google のミラーから取って `docker tag` で元の名前を付ける
 - 本番の設定（`MMCLOUD_ENV=production`）では、エミュレータ向けの環境変数が残っていると起動しない
+
+## QR 申込（F4・F5、仮置き）
+
+1. 管理画面の「パネル」→ 各行の「QR」で発行する。PNG と印刷用の SVG を保存できる。作り直すと前の QR は使えない
+2. スマホで QR を読むと `/q/<token>` → そのパネルの申込ページ。ログインはいらない
+3. 種類（お店の告知 7日／お祝い 1日）と文 → AI の案3つから選ぶ → 空いている日を選ぶ → メールと同意 → カードで支払う
+   - 支払いは**仮押さえ**。承認すると確定し、差し戻すと請求しない（FR-502）
+   - 支払い画面に進むと、その日を30分押さえる
+4. 管理画面の「申込」（承認待ちの数が出る）で内容を見て、承認か差し戻し（理由を選ぶ）
+   - 承認すると、パネルのドット数で表示物ができる（「表示物」からダウンロードして既存製品で流す）
+5. 状態が変わるたびに申込者へメール（受け付け／承認／表示開始／差し戻し／日が埋まった）
+
+申込ページには「テスト中」の帯が出る。特商法の表記などは JSON を `MMCLOUD_LEGAL_FILE` で渡す
+（キー: `seller` `representative` `address` `phone` `email` `price_note` `payment_timing` `delivery` `refund` `content_rules`）。
+**本番でこの JSON がないと申込ページは閉じたまま**になる。
+
+毎日の処理 `POST /tasks/daily`（`X-Task-Token`）が、送れなかったメールの送り直し、表示中・終了への切り替え、
+メールアドレスの消去を行う。何度呼んでも同じ結果になる。
+
+### Stripe の準備（本番）
+- 制限付きキー（Checkout Sessions と PaymentIntents の書き込み）を作り、Secret Manager の `mmcloud-stripe-secret-key` に入れる
+- Webhook のあて先 `https://<URL>/webhooks/stripe`、イベントは `checkout.session.completed`。署名の鍵を `mmcloud-stripe-webhook-secret` に入れる
+- 通知が届かなくても、申込者が戻ってきたときにも支払いを確かめる
 
 ## 画面のデザイン
 
@@ -143,6 +169,17 @@ MMCLOUD_STORE=gcp MMCLOUD_BUCKET=$PROJECT-media GOOGLE_CLOUD_PROJECT=$PROJECT \
   python -m mmcloud.cli create-admin --email <メール> --name <名前>
 # 同じメールアドレスのアカウントを Firebase Authentication（メール/パスワード）に作る
 
+# QR 申込を開くとき（特商法の表記などの JSON を用意してから）
+#   printf '%s' '<sk_... または rk_...>' | gcloud secrets create mmcloud-stripe-secret-key --data-file=-
+#   printf '%s' '<whsec_...>' | gcloud secrets create mmcloud-stripe-webhook-secret --data-file=-
+#   （それぞれ secretAccessor を $SA に付け、デプロイに
+#    --set-env-vars=MMCLOUD_PAYMENT=stripe,MMCLOUD_PUBLIC_URL=<公開URL>,MMCLOUD_LEGAL_FILE=<JSON の置き場>
+#    --set-secrets=STRIPE_SECRET_KEY=mmcloud-stripe-secret-key:latest,STRIPE_WEBHOOK_SECRET=mmcloud-stripe-webhook-secret:latest を足す）
+# 申込の毎日の処理を日本時間 0:05 に
+#   gcloud scheduler jobs create http mmcloud-daily --location=$REGION --schedule='5 0 * * *' \
+#     --time-zone=Asia/Tokyo --uri=$URL/tasks/daily --http-method=POST \
+#     --headers=X-Task-Token=$(gcloud secrets versions access latest --secret=mmcloud-task-token)
+
 # 連絡なしの確認を5分ごとに（段階2で機械が問い合わせ始めてから意味を持つ）
 URL=$(gcloud run services describe mmcloud --region=$REGION --format='value(status.url)')
 gcloud scheduler jobs create http mmcloud-check-silent --location=$REGION --schedule='*/5 * * * *' \
@@ -169,3 +206,13 @@ gcloud billing budgets create --billing-account=<請求先アカウント> --dis
 | お祝いの区分 | 「お祝い」（告知・広告とは別） | domain/models.py `category_for_kind` | Q-17 |
 | 動画の画素形式 | 偶数ドットは yuv420p、奇数は yuv444p | MMCLOUD_VIDEO_PIX_FMT | 既存製品の形式に合わせる |
 | 表示1本の秒数 | 10秒（3〜60秒） | 画面で選ぶ | — |
+| QR 申込の料金 | お店の告知 3,000円（7日）／お祝い 1,000円（1日） | MMCLOUD_QR_PRICE_NOTICE / _CELEBRATION | Q-12 |
+| 何日後から選べるか | 3日後（60日先まで） | MMCLOUD_QR_LEAD_DAYS | Q-11 |
+| 1日に受ける申込 | パネルごとに1件（F3 ができるまでの代わり） | MMCLOUD_QR_DAILY_CAPACITY | F3 |
+| QR 申込の作り直し | 申込1件あたり3回 | MMCLOUD_QR_MAX_REGENERATIONS | Q-19 |
+| 連続投稿の制限 | 同じ端末から1時間に5件 | MMCLOUD_QR_RATE_LIMIT | Q-19 |
+| メールアドレスを消すまで | 表示が終わって30日 | MMCLOUD_QR_RETENTION_DAYS | Q-13 |
+| 差し戻しの理由 | 4つ | domain/applications.py `REJECT_REASONS` | FR-605 |
+| お祝いの帯 | 「Media Mesh」 | domain/applications.py `QrSettings` | — |
+| 内容の基準・特商法の表記・返金の決まり | 【未定】の表示 | MMCLOUD_LEGAL_FILE | Q-06・Q-10・Q-23 |
+| 前段のプロキシを信じるか | 信じない | MMCLOUD_TRUST_PROXY | Cloud Run で確かめる |

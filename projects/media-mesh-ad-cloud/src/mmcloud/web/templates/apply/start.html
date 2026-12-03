@@ -1,0 +1,55 @@
+{% extends "apply/_base.html" %}{% from "_macros.html" import field, textarea, select, csrf with context %}{% from "apply/_macros.html" import errors_strip %}
+{% block title %}このパネルに表示を出す{% endblock %}
+{% block body %}
+<h1 class="apply-title">このパネルに表示を出す</h1>
+<p class="lead">書いた文から AI が表示の案を3つ作ります。ログインはいりません。</p>
+{% if errors.limit %}{{ errors_strip({'limit': errors.limit}) }}{% endif %}
+<form method="post" class="zg-card form-card" id="start">
+  {{ csrf() }}
+  <div class="zg-card__content stack">
+    <div class="zg-form-item" role="radiogroup" aria-labelledby="l-plan">
+      <span class="zg-form-label zg-form-label--required" id="l-plan">何を出しますか</span>
+      <div class="plan-choices">
+        {% for key in [PLAN_NOTICE, PLAN_CELEBRATION] %}
+        <label class="plan-choice">
+          <input type="radio" name="plan" value="{{ key }}" {% if values.get('plan') == key %}checked{% endif %} required>
+          <span class="plan-choice__body">
+            <strong>{{ plans[key][0] }}</strong>
+            <span class="small">{{ plans[key][1] }}日間 ・ {{ '{:,}'.format(settings.price(key)) }}円</span>
+            <span class="small">{{ 'お店のセールや新商品、行事のお知らせ' if key == PLAN_NOTICE else '誕生日や結婚など、個人のお祝い' }}</span>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      {% if errors.plan %}<span class="zg-form-message zg-form-message--error"><span data-zg-icon="x-circle"></span>{{ errors.plan }}</span>{% endif %}
+    </div>
+    <div id="notice-only" class="stack">
+      {% set kind_options = [] %}{% for k in notice_kinds %}{% set _ = kind_options.append((k, k)) %}{% endfor %}
+      {{ select('kind', 'お知らせの種類', kind_options, values.get('kind'), errors, placeholder='選んでください') }}
+      {{ field('shop_name', '店名', values, errors, attrs='autocomplete="organization"') }}
+    </div>
+    {{ textarea('message', '伝えたいこと', values, errors, full=false, attrs='rows="3" maxlength="200" placeholder="冬のセール 最大半額 12月24日まで"') }}
+    <div id="band-notice">{{ field('address_or_url', '住所かURL（下の帯に出ます）', values, errors, attrs='placeholder="札幌市中央区南1条西1丁目"') }}</div>
+    <p class="small" id="band-celebration" hidden>下の帯には「{{ settings.celebration_band }}」と出ます。住所や電話番号は書かないでください。</p>
+  </div>
+  <div class="form-actions">
+    <span class="zg-bar__message"><span data-zg-icon="clock"></span>30秒ほどかかることがあります</span>
+    <button class="zg-button zg-button--emphasized" id="go">案を作る</button>
+  </div>
+</form>
+<script>
+(function () {
+  const form = document.getElementById("start"), box = document.getElementById("notice-only");
+  function sync() {
+    const notice = (form.querySelector("input[name=plan]:checked") || {}).value === "{{ PLAN_NOTICE }}";
+    box.hidden = !notice;
+    document.getElementById("band-notice").hidden = !notice;
+    document.getElementById("band-celebration").hidden = notice;
+    form.elements.address_or_url.required = notice;
+    form.elements.kind.required = notice; form.elements.shop_name.required = notice;
+  }
+  form.addEventListener("change", sync); sync();
+  form.addEventListener("submit", () => { const b = document.getElementById("go"); b.setAttribute("aria-disabled", "true"); b.textContent = "作っています…"; });
+})();
+</script>
+{% endblock %}

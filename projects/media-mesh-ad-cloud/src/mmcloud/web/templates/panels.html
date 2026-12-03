@@ -11,7 +11,7 @@
 {% endif %}
 <div class="zg-table-wrap">
 <table class="zg-table">
-<thead><tr><th>名前</th><th>状態</th><th>設置先</th><th class="zg-table__cell--number">ドット数</th><th>最後に取りに来た時刻</th><th>今の表示</th><th>機械の版</th></tr></thead>
+<thead><tr><th>名前</th><th>状態</th><th>設置先</th><th class="zg-table__cell--number">ドット数</th><th>最後に取りに来た時刻</th><th>今の表示</th><th>機械の版</th><th>QR</th></tr></thead>
 <tbody>
 {% for r in rows %}
 <tr>
@@ -22,9 +22,10 @@
   <td>{% if r.panel.last_seen_at %}{{ r.panel.last_seen_at.strftime('%Y-%m-%d %H:%M') }} UTC<span class="small">{{ r.minutes_since_seen }}分前</span>{% else %}—{% endif %}</td>
   <td>{{ displays.get(r.panel.current_display_id, '—') if r.panel.current_display_id else '—' }}</td>
   <td class="mono">{{ r.panel.device_version or '—' }}</td>
+  <td><a class="zg-link" href="{{ url_for('panel_qr', panel_id=r.panel.id) }}">{{ '表示する' if r.panel.qr_token else '発行する' }}</a></td>
 </tr>
 {% else %}
-{{ empty_row(7, 'パネルがまだありません。「パネルを登録する」から追加してください。') }}
+{{ empty_row(8, 'パネルがまだありません。「パネルを登録する」から追加してください。') }}
 {% endfor %}
 </tbody></table>
 </div>

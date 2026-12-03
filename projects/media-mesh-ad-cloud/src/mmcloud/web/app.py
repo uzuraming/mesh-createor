@@ -76,7 +76,7 @@ def create_app(services: Optional[Services] = None) -> Flask:
 
     @app.before_request
     def check_csrf():
-        if request.method != "POST" or request.path.startswith("/tasks/"):
+        if request.method != "POST" or request.path.startswith(("/tasks/", "/webhooks/")):
             return
         sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token", "")
         if not sent or not hmac.compare_digest(sent, session.get("csrf", "")):
@@ -84,7 +84,9 @@ def create_app(services: Optional[Services] = None) -> Flask:
 
     @app.context_processor
     def inject():
-        return {"me": current_user(), "csrf_token": csrf_token, "kinds": KINDS,
+        me = current_user()
+        return {"me": me, "csrf_token": csrf_token, "kinds": KINDS,
+                "waiting_applications": s.apps.waiting_count() if me else 0,
                 "categories": CATEGORIES, "auth_kind": s.auth.kind,
                 "line1_max": text_rules.LINE1_MAX, "line2_max": text_rules.LINE2_MAX}
 
@@ -382,6 +384,9 @@ def create_app(services: Optional[Services] = None) -> Flask:
             abort(403)
         newly = s.panels.check_silent()
         return jsonify(newly_silent=[p.id for p in newly])
+
+    from .apply import register as register_apply
+    register_apply(app, s, login_required, current_user)
 
     @app.errorhandler(DomainError)
     def _domain_error(e):

@@ -1,0 +1,55 @@
+<!doctype html>
+{# QR から開く申込の画面。ログインなし、スマホ向け。屋外でも読みやすいようライトで出す #}
+<html lang="ja" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block title %}{% endblock %} | Media Mesh お申し込み</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='zigen/tokens.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='zigen/bundle.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="zg-root apply">
+<header class="zg-shellbar">
+  <div class="zg-shellbar__group">
+    <span class="zg-shellbar__brand">ZIGEN</span>
+    <span class="zg-shellbar__title">Media Mesh お申し込み</span>
+  </div>
+</header>
+<main class="apply-page">
+  {% if legal.placeholder %}
+  <div class="zg-message-strip zg-message-strip--warning" role="status"><span class="zg-message-strip__icon"><span data-zg-icon="alert"></span></span>
+    <span class="zg-message-strip__text">テスト中の画面です。料金・表記は仮のもので、実際の申込は受け付けていません。</span></div>
+  {% endif %}
+  {% if panel %}<p class="apply-panel"><span data-zg-icon="pin"></span>{{ panel.name }}（{{ panel.address }}）</p>{% endif %}
+  {% if step < steps|length %}
+  <ol class="zg-wizard__steps apply-steps" aria-label="申込の手順">
+    {% for label in steps %}
+    <li class="zg-wizard__step{% if loop.index0 < step %} zg-wizard__step--done{% endif %}" {% if loop.index0 == step %}aria-current="step"{% endif %}>
+      <span class="zg-wizard__indicator">{% if loop.index0 < step %}<span data-zg-icon="check"></span>{% else %}{{ loop.index }}{% endif %}</span>
+      <span class="zg-wizard__label">{{ label }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, m in messages %}
+  <div class="zg-message-strip zg-message-strip--{{ 'error' if category == 'error' else 'success' }}" role="{{ 'alert' if category == 'error' else 'status' }}"><span class="zg-message-strip__icon"><span data-zg-icon="{{ 'x-circle' if category == 'error' else 'check-circle' }}"></span></span><span class="zg-message-strip__text">{{ m }}</span></div>
+  {% endfor %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+  <footer class="apply-footer small">
+    <a class="zg-link" href="{{ url_for('legal', section='rules') }}">内容の基準</a> ・
+    <a class="zg-link" href="{{ url_for('legal', section='law') }}">特定商取引法に基づく表記</a> ・
+    <a class="zg-link" href="{{ url_for('legal', section='refund') }}">返金の決まり</a>
+  </footer>
+</main>
+<script src="{{ url_for('static', filename='zigen/bundle.js') }}"></script>
+<script>Zigen.init(document);</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

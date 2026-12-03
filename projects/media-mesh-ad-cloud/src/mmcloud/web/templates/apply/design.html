@@ -1,0 +1,26 @@
+{% extends "apply/_base.html" %}{% from "_macros.html" import csrf with context %}{% from "apply/_macros.html" import errors_strip %}
+{% block title %}案を選ぶ{% endblock %}
+{% block body %}
+<h1 class="apply-title">案を選ぶ</h1>
+<p class="lead">パネルでの見え方です（{{ panel.width }}×{{ panel.height }} ドット）。気に入るものを1つ選んでください。</p>
+{{ errors_strip(errors) }}
+<form method="post" class="stack" id="choose">
+  {{ csrf() }}
+  {% for p in a.proposals %}
+  <label class="proposal-choice">
+    <input type="radio" name="chosen" value="{{ loop.index0 }}" {% if a.chosen == loop.index0 %}checked{% endif %} required>
+    <span class="proposal-choice__body">
+      <img class="led" src="{{ url_for('apply_preview', app_id=a.id, index=loop.index0) }}" width="{{ panel.width * 2 }}" height="{{ panel.height * 2 }}" alt="案{{ loop.index }}：{{ p.line1 }} {{ p.line2 }}">
+      <span><strong>案{{ loop.index }}</strong> <span class="small">{{ p.direction }}</span></span>
+    </span>
+  </label>
+  {% endfor %}
+</form>
+<div class="apply-actions">
+  <button class="zg-button zg-button--emphasized" form="choose">この案で日付を選ぶ</button>
+  <form method="post" action="{{ url_for('apply_regenerate', app_id=a.id) }}">
+    {{ csrf() }}
+    <button class="zg-button zg-button--transparent"><span data-zg-icon="refresh"></span>ほかの案を作る（あと{{ remaining }}回）</button>
+  </form>
+</div>
+{% endblock %}

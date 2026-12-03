@@ -1,0 +1,28 @@
+{% extends "apply/_base.html" %}{% from "apply/_macros.html" import summary %}
+{% block title %}申込の状態{% endblock %}
+{% block body %}
+{% set info = {
+  '作成中': ('informative', 'info', 'まだ申し込みは終わっていません', '案と日付を選び、支払いまで進めてください。'),
+  '支払い待ち': ('critical', 'alert', '支払いが済んでいません', '確認の画面からもう一度支払いへ進んでください。'),
+  '承認待ち': ('positive', 'check-circle', '申込を受け付けました', '内容を確かめてから承認します。承認したときに支払いが確定し、メールでお知らせします。'),
+  '承認': ('positive', 'check-circle', '承認しました', '表示する日になったら、メールでお知らせします。'),
+  '表示中': ('positive', 'check-circle', '表示しています', 'パネルで表示しています。'),
+  '終了': ('informative', 'info', '表示が終わりました', 'ご利用ありがとうございました。'),
+  '差し戻し': ('negative', 'x-circle', '申込をお受けできませんでした', '請求はありません。理由はメールでお知らせしました。'),
+  '取り消し': ('negative', 'x-circle', '選んだ日が埋まりました', '請求はありません。お手数ですが、QR からほかの日でもう一度申し込んでください。'),
+}[a.status] %}
+<div class="zg-card form-card">
+  <div class="zg-card__header"><div class="zg-card__heading">
+    <h1 class="zg-card__title apply-title">{{ info[2] }}</h1>
+    <p class="zg-card__subtitle">申込番号 <span class="mono">{{ a.id[:8] }}</span></p>
+  </div><span class="zg-object-status zg-object-status--chip zg-object-status--{{ info[0] }}"><span data-zg-icon="{{ info[1] }}"></span>{{ a.status }}</span></div>
+  <div class="zg-card__content stack">
+    <p>{{ info[3] }}</p>
+    {% if a.proposal %}<img class="led" src="{{ url_for('apply_preview', app_id=a.id, index=a.chosen) }}" width="{{ panel.width * 2 }}" height="{{ panel.height * 2 }}" alt="表示する文：{{ a.proposal.line1 }} {{ a.proposal.line2 }}">{% endif %}
+    {{ summary(a, end_date) }}
+  </div>
+  {% if a.status in ('作成中', '支払い待ち') %}
+  <div class="form-actions"><a class="zg-button zg-button--emphasized" href="{{ url_for('apply_confirm', app_id=a.id) }}">確認の画面へ</a></div>
+  {% endif %}
+</div>
+{% endblock %}

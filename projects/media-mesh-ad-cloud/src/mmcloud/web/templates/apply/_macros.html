@@ -1,0 +1,14 @@
+{% macro errors_strip(errors) -%}
+{% if errors %}
+<div class="zg-message-strip zg-message-strip--error" role="alert"><span class="zg-message-strip__icon"><span data-zg-icon="x-circle"></span></span>
+  <span class="zg-message-strip__text">{% for m in errors.values() %}{{ m }}{% if not loop.last %}<br>{% endif %}{% endfor %}</span></div>
+{% endif %}
+{%- endmacro %}
+{% macro summary(a, end_date) -%}
+<dl class="zg-kv">
+  <dt>種類</dt><dd>{{ a.plan_label }}{% if a.plan == 'notice' %}（{{ a.request.kind }}）{% endif %}</dd>
+  {% if a.proposal %}<dt>表示する文</dt><dd>{{ a.proposal.line1 }} {{ a.proposal.line2 }}</dd>{% endif %}
+  {% if a.start_date %}<dt>表示する日</dt><dd>{{ a.start_date }}{% if end_date and end_date != a.start_date %} 〜 {{ end_date }}（{{ a.days }}日間）{% endif %}</dd>{% endif %}
+  <dt>料金</dt><dd>{{ '{:,}'.format(a.amount) }}円（税込）</dd>
+</dl>
+{%- endmacro %}

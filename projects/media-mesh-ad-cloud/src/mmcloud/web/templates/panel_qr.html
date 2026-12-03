@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf with context %}
+{% block title %}{{ panel.name }} の QR{% endblock %}
+{% block body %}
+<header class="zg-object-header page-object-header">
+  <nav aria-label="現在の位置"><ol class="zg-breadcrumb"><li><a class="zg-link" href="{{ url_for('panels') }}">パネル</a></li><li><span aria-current="page">{{ panel.name }} の QR</span></li></ol></nav>
+  <div class="zg-object-header__row"><div class="zg-object-header__heading">
+    <h1 class="zg-object-header__title">{{ panel.name }} の QR</h1>
+    <p class="zg-object-header__subtitle">読むと、このパネル専用の申込ページが開きます。パネルの横に貼ってください。</p>
+  </div></div>
+</header>
+<div class="split">
+<article class="zg-card">
+  {% if panel.qr_token %}
+  <div class="zg-card__content stack">
+    <img class="qr" src="{{ url_for('panel_qr_image', panel_id=panel.id, fmt='svg') }}" width="240" height="240" alt="{{ panel.name }} の申込ページの QR">
+    <p class="mono small">{{ url }}</p>
+  </div>
+  <div class="zg-card__footer">
+    <a class="zg-button zg-button--compact" href="{{ url_for('panel_qr_image', panel_id=panel.id, fmt='png', download=1) }}"><span data-zg-icon="download"></span>PNG を保存する</a>
+    <a class="zg-button zg-button--compact" href="{{ url_for('panel_qr_image', panel_id=panel.id, fmt='svg', download=1) }}"><span data-zg-icon="download"></span>SVG を保存する（印刷用）</a>
+  </div>
+  {% else %}
+  <div class="zg-card__content"><p>まだ QR を発行していません。</p></div>
+  <form method="post" class="form-actions">{{ csrf() }}<button class="zg-button zg-button--emphasized">QR を発行する</button></form>
+  {% endif %}
+</article>
+{% if panel.qr_token %}
+<div class="stack">
+  <article class="zg-card">
+    <div class="zg-card__header"><div class="zg-card__heading"><h2 class="zg-card__title">読み取られた回数</h2></div></div>
+    <div class="zg-card__content"><dl class="zg-kv"><dt>直近7日</dt><dd>{{ week }}回</dd><dt>これまで</dt><dd>{{ total }}回</dd></dl></div>
+  </article>
+  <form method="post" class="zg-card">
+    {{ csrf() }}<input type="hidden" name="reissue" value="1">
+    <div class="zg-card__header"><div class="zg-card__heading"><h2 class="zg-card__title">QR を作り直す</h2>
+      <p class="zg-card__subtitle">貼った QR がいたずらされたときなどに使います。前の QR からは申込ページが開かなくなります。</p></div></div>
+    <div class="form-actions"><button class="zg-button zg-button--negative" onclick="return confirm('前の QR は使えなくなります。作り直しますか？')">作り直す</button></div>
+  </form>
+</div>
+{% endif %}
+</div>
+{% endblock %}
