@@ -1,2 +1,6 @@
 {% extends "base.html" %}{% block title %}エラー{% endblock %}
-{% block body %}<h1>できませんでした</h1><p>{{ message }}</p><p><a href="javascript:history.back()">戻る</a></p>{% endblock %}
+{% block body %}
+<div class="page-head"><h1 class="page-title">できませんでした</h1></div>
+<div class="stack"><div class="zg-message-strip zg-message-strip--error" role="alert"><span class="zg-message-strip__icon"><span data-zg-icon="x-circle"></span></span><span class="zg-message-strip__text">{{ message }}</span></div></div>
+<p><a class="zg-button" href="javascript:history.back()"><span data-zg-icon="chevron-left"></span>前の画面に戻る</a></p>
+{% endblock %}

@@ -1,34 +1,85 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{% endblock %} | Media Mesh 管理</title>
+<script>try { var t = localStorage.getItem("mmcloud-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='zigen/tokens.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='zigen/bundle.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-<header class="top">
-  <a class="brand" href="{{ url_for('index') }}">Media Mesh 管理</a>
-  {% if me %}
-  <nav>
-    <a href="{{ url_for('panels') }}">パネル</a>
-    <a href="{{ url_for('sites') }}">設置先</a>
-    <a href="{{ url_for('design_new') }}">AIで作る</a>
-    <a href="{{ url_for('displays') }}">表示物</a>
-    <a href="{{ url_for('users') }}">利用者</a>
-    <a href="{{ url_for('audit') }}">操作記録</a>
-  </nav>
-  <form method="post" action="{{ url_for('logout') }}" class="logout">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <span>{{ me.display_name }}</span> <button>ログアウト</button>
-  </form>
-  {% endif %}
+<body class="zg-root">
+<header class="zg-shellbar">
+  <div class="zg-shellbar__group">
+    {# 公式ロゴは白地用で紺の帯では見えないため、反転ロゴを受け取るまで文字で表記する #}
+    <a class="zg-shellbar__brand" href="{{ url_for('index') }}">ZIGEN</a>
+    <span class="zg-shellbar__title">Media Mesh 管理</span>
+  </div>
+  <div class="zg-shellbar__group">
+    <button type="button" class="zg-shellbar__action" id="theme-toggle" aria-label="明るい表示に切り替える" title="明るい表示に切り替える"><span data-zg-icon="bulb" data-zg-large></span></button>
+    {% if me %}
+    <span class="zg-shellbar__user">{{ me.display_name }}</span>
+    <span class="zg-shellbar__avatar" aria-hidden="true">{{ me.display_name[:1] }}</span>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="zg-shellbar__action" aria-label="ログアウトする" title="ログアウトする"><span data-zg-icon="logout" data-zg-large></span></button>
+    </form>
+    {% endif %}
+  </div>
 </header>
-<main>
-  {% with messages = get_flashed_messages() %}
-    {% for m in messages %}<p class="flash">{{ m }}</p>{% endfor %}
-  {% endwith %}
-  {% block body %}{% endblock %}
-</main>
+<div class="app">
+  {% if me %}
+  {% set ep = request.endpoint or '' %}
+  {% macro nav(endpoint, label, icon, current) -%}
+  <a class="zg-side-nav__item" href="{{ url_for(endpoint) }}" {% if current %}aria-current="page"{% endif %}><span class="zg-side-nav__icon"><span data-zg-icon="{{ icon }}"></span></span><span class="zg-side-nav__label">{{ label }}</span></a>
+  {%- endmacro %}
+  <nav class="zg-side-nav" aria-label="メインメニュー">
+    <div class="zg-side-nav__group">運用</div>
+    {{ nav('panels', 'パネル', 'device', ep.startswith('panel')) }}
+    {{ nav('sites', '設置先', 'pin', ep == 'sites') }}
+    {{ nav('design_new', 'AIで作る', 'bulb', ep.startswith('design')) }}
+    {{ nav('displays', '表示物', 'layers', ep.startswith('display')) }}
+    <div class="zg-side-nav__group">管理</div>
+    {{ nav('users', '利用者', 'user', ep.startswith('user')) }}
+    {{ nav('audit', '操作記録', 'clock', ep == 'audit') }}
+  </nav>
+  {% endif %}
+  <main class="page">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="stack">
+      {% for category, m in messages %}
+      {% if category == 'error' %}
+      <div class="zg-message-strip zg-message-strip--error" role="alert"><span class="zg-message-strip__icon"><span data-zg-icon="x-circle"></span></span><span class="zg-message-strip__text">{{ m }}</span></div>
+      {% else %}
+      <div class="zg-message-strip zg-message-strip--success" role="status"><span class="zg-message-strip__icon"><span data-zg-icon="check-circle"></span></span><span class="zg-message-strip__text">{{ m }}</span></div>
+      {% endif %}
+      {% endfor %}
+    </div>{% endif %}
+    {% endwith %}
+    {% block body %}{% endblock %}
+  </main>
+</div>
+<script src="{{ url_for('static', filename='zigen/bundle.js') }}"></script>
+<script>
+Zigen.init(document);
+(function () {
+  var b = document.getElementById("theme-toggle"), root = document.documentElement;
+  function label() {
+    var t = root.dataset.theme === "light" ? "暗い表示に切り替える" : "明るい表示に切り替える";
+    b.setAttribute("aria-label", t); b.title = t;
+  }
+  b.addEventListener("click", function () {
+    root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+    try { localStorage.setItem("mmcloud-theme", root.dataset.theme); } catch (e) {}
+    label();
+  });
+  label();
+})();
+</script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

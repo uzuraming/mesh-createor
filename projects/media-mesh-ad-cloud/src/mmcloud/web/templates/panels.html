@@ -1,24 +1,32 @@
-{% extends "base.html" %}{% block title %}パネル{% endblock %}
+{% extends "base.html" %}{% from "_macros.html" import status, empty_row with context %}
+{% block title %}パネル{% endblock %}
 {% block body %}
-<div class="head"><h1>パネル</h1><a class="button primary" href="{{ url_for('panel_new') }}">パネルを登録</a></div>
-{% if silent %}<p class="alert">連絡なしのパネルが {{ silent }} 面あります。</p>{% endif %}
-<table>
-<thead><tr><th>状態</th><th>名前</th><th>設置先</th><th>ドット数</th><th>最後に取りに来た時刻</th><th>今の表示</th><th>機械の版</th><th></th></tr></thead>
+<div class="page-head">
+  <h1 class="page-title">パネル</h1>
+  <div class="page-actions"><a class="zg-button zg-button--emphasized" href="{{ url_for('panel_new') }}"><span data-zg-icon="plus"></span>パネルを登録する</a></div>
+</div>
+{% if silent %}
+<div class="stack"><div class="zg-message-strip zg-message-strip--error" role="alert"><span class="zg-message-strip__icon"><span data-zg-icon="x-circle"></span></span>
+  <span class="zg-message-strip__text">連絡なしのパネルが {{ silent }} 面あります。電源と通信状態を確認してください。</span></div></div>
+{% endif %}
+<div class="zg-table-wrap">
+<table class="zg-table">
+<thead><tr><th>名前</th><th>状態</th><th>設置先</th><th class="zg-table__cell--number">ドット数</th><th>最後に取りに来た時刻</th><th>今の表示</th><th>機械の版</th></tr></thead>
 <tbody>
 {% for r in rows %}
-<tr class="{{ 'silent' if r.status == '連絡なし' else '' }}">
-  <td><span class="badge status-{{ r.status }}">{{ r.status }}</span></td>
-  <td>{{ r.panel.name }}<br><small>{{ r.panel.address }}</small></td>
+<tr>
+  <td><a class="zg-link" href="{{ url_for('panel_edit', panel_id=r.panel.id) }}">{{ r.panel.name }}</a><span class="small">{{ r.panel.address }}</span></td>
+  <td>{{ status(r.status) }}</td>
   <td>{{ r.site_name }}</td>
-  <td>{{ r.panel.size_label }}</td>
-  <td>{% if r.panel.last_seen_at %}{{ r.panel.last_seen_at.strftime('%Y-%m-%d %H:%M') }} UTC<br><small>{{ r.minutes_since_seen }}分前</small>{% else %}—{% endif %}</td>
+  <td class="zg-table__cell--number">{{ r.panel.size_label }}</td>
+  <td>{% if r.panel.last_seen_at %}{{ r.panel.last_seen_at.strftime('%Y-%m-%d %H:%M') }} UTC<span class="small">{{ r.minutes_since_seen }}分前</span>{% else %}—{% endif %}</td>
   <td>{{ displays.get(r.panel.current_display_id, '—') if r.panel.current_display_id else '—' }}</td>
-  <td>{{ r.panel.device_version or '—' }}</td>
-  <td><a href="{{ url_for('panel_edit', panel_id=r.panel.id) }}">編集</a></td>
+  <td class="mono">{{ r.panel.device_version or '—' }}</td>
 </tr>
 {% else %}
-<tr><td colspan="8">パネルがまだありません。</td></tr>
+{{ empty_row(7, 'パネルがまだありません。「パネルを登録する」から追加してください。') }}
 {% endfor %}
 </tbody></table>
-<p class="note">「未接続」は、まだ一度も機械からの問い合わせがないパネルです。機械の取りに行く係は段階2で入ります。</p>
+</div>
+<p class="small">「未接続」は、まだ一度も機械からの問い合わせがないパネルです。機械が取りに来る仕組みは段階2で入ります。</p>
 {% endblock %}

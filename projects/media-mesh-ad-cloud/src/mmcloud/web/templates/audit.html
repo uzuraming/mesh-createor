@@ -1,9 +1,12 @@
-{% extends "base.html" %}{% block title %}操作記録{% endblock %}
+{% extends "base.html" %}{% from "_macros.html" import empty_row with context %}
+{% block title %}操作記録{% endblock %}
 {% block body %}
-<h1>操作記録</h1>
-<table><thead><tr><th>日時（UTC）</th><th>誰が</th><th>何を</th><th>対象</th><th>内容</th></tr></thead><tbody>
+<div class="page-head"><h1 class="page-title">操作記録</h1></div>
+<div class="zg-table-wrap">
+<table class="zg-table zg-table--compact"><thead><tr><th>日時（UTC）</th><th>誰が</th><th>何を</th><th>対象</th><th>内容</th></tr></thead><tbody>
 {% for e in entries %}
-<tr><td>{{ e.at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ users.get(e.actor_id, e.actor_id) }}</td><td>{{ e.action }}</td><td>{{ e.target_type }} {{ e.target_id[:8] }}</td><td><code>{{ e.detail|tojson }}</code></td></tr>
-{% else %}<tr><td colspan="5">まだありません。</td></tr>{% endfor %}
+<tr><td class="mono">{{ e.at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ users.get(e.actor_id, e.actor_id) }}</td><td>{{ e.action }}</td><td>{{ e.target_type }} <span class="mono">{{ e.target_id[:8] }}</span></td><td class="mono wrap">{{ e.detail|tojson }}</td></tr>
+{% else %}{{ empty_row(5, 'まだ記録がありません。') }}{% endfor %}
 </tbody></table>
+</div>
 {% endblock %}

@@ -1,10 +1,19 @@
-{% extends "base.html" %}{% block title %}表示物{% endblock %}
+{% extends "base.html" %}{% from "_macros.html" import empty_row with context %}
+{% block title %}表示物{% endblock %}
 {% block body %}
-<div class="head"><h1>表示物</h1><span><a class="button" href="{{ url_for('display_upload') }}">企業広告の素材を変換</a> <a class="button primary" href="{{ url_for('design_new') }}">AIで作る</a></span></div>
-<table><thead><tr><th>作成日時</th><th>名前</th><th>種類</th><th>区分</th><th>作り方</th><th>ドット数</th></tr></thead><tbody>
+<div class="page-head">
+  <h1 class="page-title">表示物</h1>
+  <div class="page-actions">
+    <a class="zg-button" href="{{ url_for('display_upload') }}"><span data-zg-icon="upload"></span>企業広告の素材を変換する</a>
+    <a class="zg-button zg-button--emphasized" href="{{ url_for('design_new') }}"><span data-zg-icon="bulb"></span>AIで作る</a>
+  </div>
+</div>
+<div class="zg-table-wrap">
+<table class="zg-table"><thead><tr><th>名前</th><th>作成日時</th><th>種類</th><th>区分</th><th>作り方</th><th>ドット数</th></tr></thead><tbody>
 {% for d in items %}
-<tr><td>{{ d.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td><a href="{{ url_for('display_show', display_id=d.id) }}">{{ d.title }}</a></td><td>{{ d.kind }}</td><td><span class="badge">{{ d.category }}</span></td>
-<td>{{ {'ai': 'AI', 'fallback': '型だけ', 'upload': '持ち込み'}[d.source] }}</td><td>{% for r in d.renditions %}{{ r.width }}×{{ r.height }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
-{% else %}<tr><td colspan="6">まだありません。</td></tr>{% endfor %}
+<tr><td><a class="zg-link" href="{{ url_for('display_show', display_id=d.id) }}">{{ d.title }}</a></td><td>{{ d.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ d.kind }}</td><td><span class="zg-tag">{{ d.category }}</span></td>
+<td>{{ {'ai': 'AI', 'fallback': '型だけ', 'upload': '持ち込み'}[d.source] }}</td><td>{% for r in d.renditions %}{{ r.width }}×{{ r.height }}{% if not loop.last %}、{% endif %}{% endfor %}</td></tr>
+{% else %}{{ empty_row(6, '表示物がまだありません。「AIで作る」から作ってください。') }}{% endfor %}
 </tbody></table>
+</div>
 {% endblock %}

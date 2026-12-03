@@ -1,22 +1,75 @@
-{% macro field(name, label, values, errors, type="text", required=true, attrs="") -%}
-<label class="field {% if errors.get(name) %}has-error{% endif %}">
-  <span>{{ label }}{% if required %} <em>必須</em>{% endif %}</span>
-  <input type="{{ type }}" name="{{ name }}" value="{{ values.get(name, '') if values.get(name) is not none else '' }}" {% if required %}required{% endif %} {{ attrs|safe }}>
-  {% if errors.get(name) %}<small class="error">{{ errors[name] }}</small>{% endif %}
-</label>
-{%- endmacro %}
+{# ZIGEN デザインシステムの部品（Input / Select / Checkbox / ObjectStatus など）を画面で使う形にしたもの #}
 {% macro error(name, errors) -%}
-{% if errors.get(name) %}<small class="error">{{ errors[name] }}</small>{% endif %}
+{% if errors.get(name) %}<span class="zg-form-message zg-form-message--error" id="m-{{ name }}"><span data-zg-icon="x-circle"></span>{{ errors[name] }}</span>{% endif %}
 {%- endmacro %}
+
+{% macro invalid(name, errors) -%}
+{% if errors.get(name) %}aria-invalid="true" aria-describedby="m-{{ name }}"{% endif %}
+{%- endmacro %}
+
+{% macro field(name, label, values, errors, type="text", required=true, attrs="", hint="", full=false, mono=false) -%}
+<div class="zg-form-item{% if full %} zg-form__full{% endif %}">
+  <label class="zg-form-label{% if required %} zg-form-label--required{% endif %}" for="f-{{ name }}">{{ label }}</label>
+  <input class="zg-input{% if errors.get(name) %} zg-input--error{% endif %}" id="f-{{ name }}" type="{{ type }}" name="{{ name }}"
+         value="{{ values.get(name, '') if values.get(name) is not none else '' }}" {% if required %}required{% endif %}
+         {% if mono %}style="font-family:var(--font-mono)"{% endif %} {{ invalid(name, errors) }} {{ attrs|safe }}>
+  {% if hint %}<span class="zg-form-message">{{ hint }}</span>{% endif %}
+  {{ error(name, errors) }}
+</div>
+{%- endmacro %}
+
+{% macro textarea(name, label, values, errors, required=true, attrs="", full=true) -%}
+<div class="zg-form-item{% if full %} zg-form__full{% endif %}">
+  <label class="zg-form-label{% if required %} zg-form-label--required{% endif %}" for="f-{{ name }}">{{ label }}</label>
+  <textarea class="zg-textarea{% if errors.get(name) %} zg-input--error{% endif %}" id="f-{{ name }}" name="{{ name }}"
+            {% if required %}required{% endif %} {{ invalid(name, errors) }} {{ attrs|safe }}>{{ values.get(name, '') or '' }}</textarea>
+  {{ error(name, errors) }}
+</div>
+{%- endmacro %}
+
+{# options: (値, 表示) の並び。value_attr/text_attr を渡すとオブジェクトの並びから取る。placeholder は先頭の空の選択肢 #}
+{% macro select(name, label, options, current, errors, required=true, placeholder=none, full=false, value_attr=none, text_attr=none) -%}
+<div class="zg-form-item{% if full %} zg-form__full{% endif %}">
+  <label class="zg-form-label{% if required %} zg-form-label--required{% endif %}" for="f-{{ name }}">{{ label }}</label>
+  <div class="zg-select">
+    <select class="zg-select__control{% if errors.get(name) %} zg-input--error{% endif %}" id="f-{{ name }}" name="{{ name }}" {% if required %}required{% endif %} {{ invalid(name, errors) }}>
+      {% if placeholder %}<option value="">{{ placeholder }}</option>{% endif %}
+      {% for o in options %}{% set value = o[value_attr] if value_attr else o[0] %}{% set text = o[text_attr] if text_attr else o[1] %}<option value="{{ value }}" {% if current == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+    <span class="zg-select__icon"><span data-zg-icon="chevron-down"></span></span>
+  </div>
+  {{ error(name, errors) }}
+  {{ caller() if caller is defined else '' }}
+</div>
+{%- endmacro %}
+
 {% macro csrf() -%}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{%- endmacro %}
+
+{% macro checkbox(name, value, label, checked=false) -%}
+<label class="zg-checkbox"><input type="checkbox" name="{{ name }}" value="{{ value }}" {% if checked %}checked{% endif %}><span class="zg-checkbox__box"><span data-zg-icon="check"></span></span>{{ label }}</label>
+{%- endmacro %}
+
 {% macro panel_checks(panels, selected, errors) -%}
-<fieldset class="field {% if errors.get('panel_ids') %}has-error{% endif %}">
-  <legend>書き出すパネル <em>必須</em>（ドット数ごとに1本ずつ作ります）</legend>
+<div class="zg-form-item zg-form__full" role="group" aria-labelledby="l-panel_ids">
+  <span class="zg-form-label zg-form-label--required" id="l-panel_ids">書き出すパネル</span>
+  <span class="zg-form-message">ドット数ごとに1本ずつ作ります。</span>
+  <div class="checks">
   {% for p in panels %}
-  <label class="check"><input type="checkbox" name="panel_ids" value="{{ p.id }}" {% if p.id in selected %}checked{% endif %}> {{ p.name }}（{{ p.size_label }}）</label>
+    {{ checkbox('panel_ids', p.id, p.name ~ '（' ~ p.size_label ~ '）', p.id in selected) }}
   {% else %}
-  <p>パネルがまだありません。先に <a href="{{ url_for('panel_new') }}">パネルを登録</a> してください。</p>
+    <p class="small">パネルがまだありません。先に <a class="zg-link" href="{{ url_for('panel_new') }}">パネルを登録</a> してください。</p>
   {% endfor %}
-  {% if errors.get('panel_ids') %}<small class="error">{{ errors['panel_ids'] }}</small>{% endif %}
-</fieldset>
+  </div>
+  {% if errors.get('panel_ids') %}<span class="zg-form-message zg-form-message--error"><span data-zg-icon="x-circle"></span>{{ errors['panel_ids'] }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{# パネルの状態。色だけで伝えず、アイコンと文言を添える #}
+{% macro status(text, chip=false) -%}
+{% set kind = {'正常': ('positive', 'check-circle'), '連絡なし': ('negative', 'x-circle')}.get(text) %}
+<span class="zg-object-status{% if kind %} zg-object-status--{{ kind[0] }}{% endif %}{% if chip %} zg-object-status--chip{% endif %}">{% if kind %}<span data-zg-icon="{{ kind[1] }}"></span>{% endif %}{{ text }}</span>
+{%- endmacro %}
+
+{% macro empty_row(cols, text) -%}
+<tr><td colspan="{{ cols }}" class="small">{{ text }}</td></tr>
 {%- endmacro %}

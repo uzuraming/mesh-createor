@@ -240,7 +240,7 @@ def create_app(services: Optional[Services] = None) -> Flask:
         try:
             s.design.regenerate(current_user(), draft_id)
         except LimitReached as e:
-            flash(str(e))
+            flash(str(e), "error")
         return redirect(url_for("design_show", draft_id=draft_id))
 
     def _edits_from(source) -> dict:
@@ -365,7 +365,7 @@ def create_app(services: Optional[Services] = None) -> Flask:
         try:
             s.users.set_active(current_user(), user_id, request.form.get("active") == "1")
         except ValidationError as e:
-            flash(str(e))
+            flash(str(e), "error")
         return redirect(url_for("users"))
 
     @app.get("/audit")

@@ -22,7 +22,7 @@ mmcloud/
 │   ├── renderer.py   Pillow + ffmpeg でドット数どおりに書き出す
 │   ├── mailer.py     SendGrid（Web API v3）／ログに出すだけ
 │   └── memory.py     手元・テスト用の代わり
-├── web/         管理画面（Flask）
+├── web/         管理画面（Flask）。見た目は ZIGEN のデザインシステム（static/zigen/、ADR-0003）
 ├── config.py    環境変数から部品を組み立てる（一覧は先頭の表）
 ├── wsgi.py      Cloud Run の入口
 └── cli.py       最初の管理者を作るコマンド
@@ -59,6 +59,16 @@ docker compose up --build
 - Docker Hub の取得回数制限（429）に当たったら、`mirror.gcr.io/library/python:3.13-slim` のように
   Google のミラーから取って `docker tag` で元の名前を付ける
 - 本番の設定（`MMCLOUD_ENV=production`）では、エミュレータ向けの環境変数が残っていると起動しない
+
+## 画面のデザイン
+
+ZIGEN のデザインシステムをそのまま使う（ADR-0003）。ダークが基本で、右上のボタンでライトに切り替わる。
+
+- `mmcloud/web/static/zigen/`：デザインシステムから写した `bundle.css`・`bundle.js`・`tokens.json`（手で直さない）と、
+  `tokens.json` から作る `tokens.css`
+- デザインシステムが更新されたら、3つのファイルを差し替えて `python3 mmcloud/web/static/zigen/build_tokens.py` を流す
+- `mmcloud/web/static/style.css` は並べ方だけ。色・余白・角丸はトークン（`var(--…)`）だけを使う
+- 主操作（オレンジのボタン）は1画面に1つ。ボタンの文言は動詞で終える。状態は色だけでなくアイコンと文言で出す
 
 ## 手元で動かす（Docker なし）
 

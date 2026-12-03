@@ -1,12 +1,16 @@
 {% extends "base.html" %}{% block title %}ログイン{% endblock %}
 {% block body %}
-<h1>ログイン</h1>
-<form id="login" class="card">
-  <label class="field"><span>メールアドレス</span><input type="email" name="email" required autocomplete="username"></label>
-  <label class="field"><span>パスワード</span><input type="password" name="password" required autocomplete="current-password"></label>
-  <button class="primary">ログイン</button>
-  <p id="msg" class="error"></p>
+<div class="login">
+<form id="login" class="zg-card">
+  <div class="zg-card__header"><div class="zg-card__heading"><h1 class="zg-card__title">ログイン</h1><p class="zg-card__subtitle">Media Mesh 管理</p></div></div>
+  <div class="zg-card__content stack">
+    <div class="zg-form-item"><label class="zg-form-label" for="f-email">メールアドレス</label><input class="zg-input" id="f-email" type="email" name="email" required autocomplete="username"></div>
+    <div class="zg-form-item"><label class="zg-form-label" for="f-password">パスワード</label><input class="zg-input" id="f-password" type="password" name="password" required autocomplete="current-password"></div>
+    <div id="msg" class="zg-message-strip zg-message-strip--error" role="alert" hidden><span class="zg-message-strip__icon"><span data-zg-icon="x-circle"></span></span><span class="zg-message-strip__text" id="msg-text"></span></div>
+  </div>
+  <div class="form-actions"><button class="zg-button zg-button--emphasized">ログインする</button></div>
 </form>
+</div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, inMemoryPersistence, setPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -14,19 +18,20 @@ const config = {{ firebase|tojson }};
 const auth = getAuth(initializeApp(config));
 if (config.emulatorUrl) connectAuthEmulator(auth, config.emulatorUrl, { disableWarnings: true });  // 手元の compose だけ
 await setPersistence(auth, inMemoryPersistence);  // ブラウザにはサーバーのセッション Cookie だけを残す
-const form = document.getElementById("login"), msg = document.getElementById("msg");
+const form = document.getElementById("login"), msg = document.getElementById("msg"), text = document.getElementById("msg-text");
+function show(m) { text.textContent = m; msg.hidden = !m; }
 form.addEventListener("submit", async (e) => {
-  e.preventDefault(); msg.textContent = "";
+  e.preventDefault(); show("");
   try {
     const cred = await signInWithEmailAndPassword(auth, form.email.value, form.password.value);
     const res = await fetch("{{ url_for('login_firebase') }}", {
       method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": "{{ csrf_token() }}"},
       body: JSON.stringify({idToken: await cred.user.getIdToken()})});
     await signOut(auth);
-    if (!res.ok) { msg.textContent = (await res.json()).error || "ログインできませんでした"; return; }
+    if (!res.ok) { show((await res.json()).error || "ログインできませんでした。もう一度お試しください。"); return; }
     const next = new URLSearchParams(location.search).get("next") || "/";
     location.href = next.startsWith("/") && !next.startsWith("//") ? next : "/";
-  } catch (err) { msg.textContent = "メールアドレスかパスワードが違います"; }
+  } catch (err) { show("メールアドレスかパスワードが違います。入力を確かめてください。"); }
 });
 </script>
 {% endblock %}

@@ -1,17 +1,23 @@
 {% extends "base.html" %}{% block title %}ログイン（開発用）{% endblock %}
 {% block body %}
-<h1>ログイン（開発用）</h1>
-<p class="note">開発用のログインです。本番では Firebase Authentication に切り替わります。</p>
-{% if users %}
-<form method="post" action="{{ url_for('login_dev') }}" class="card">
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  <input type="hidden" name="next" value="{{ request.args.get('next', '/') }}">
-  <label class="field"><span>利用者</span>
-    <select name="email">{% for u in users %}<option value="{{ u.email }}">{{ u.display_name }}（{{ u.email }}）</option>{% endfor %}</select>
-  </label>
-  <button class="primary">ログイン</button>
+<div class="login">
+<form method="post" action="{{ url_for('login_dev') }}" class="zg-card">
+  <div class="zg-card__header"><div class="zg-card__heading"><h1 class="zg-card__title">ログイン（開発用）</h1><p class="zg-card__subtitle">本番では Firebase Authentication に切り替わります。</p></div></div>
+  <div class="zg-card__content">
+  {% if users %}
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.args.get('next', '/') }}">
+    <div class="zg-form-item">
+      <label class="zg-form-label" for="f-email">利用者</label>
+      <div class="zg-select"><select class="zg-select__control" id="f-email" name="email">{% for u in users %}<option value="{{ u.email }}">{{ u.display_name }}（{{ u.email }}）</option>{% endfor %}</select>
+        <span class="zg-select__icon"><span data-zg-icon="chevron-down"></span></span></div>
+    </div>
+  {% else %}
+    <div class="zg-message-strip zg-message-strip--warning" role="status"><span class="zg-message-strip__icon"><span data-zg-icon="alert"></span></span>
+      <span class="zg-message-strip__text">利用者がいません。環境変数 <code class="mono">MMCLOUD_DEV_ADMIN=メールアドレス</code> を付けて起動してください。</span></div>
+  {% endif %}
+  </div>
+  {% if users %}<div class="form-actions"><button class="zg-button zg-button--emphasized">ログインする</button></div>{% endif %}
 </form>
-{% else %}
-<p>利用者がいません。環境変数 <code>MMCLOUD_DEV_ADMIN=メールアドレス</code> を付けて起動してください。</p>
-{% endif %}
+</div>
 {% endblock %}

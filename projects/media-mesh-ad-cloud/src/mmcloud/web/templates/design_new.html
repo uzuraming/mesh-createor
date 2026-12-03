@@ -1,19 +1,27 @@
-{% extends "base.html" %}{% from "_macros.html" import field, error, csrf with context %}
+{% extends "base.html" %}{% from "_macros.html" import field, select, textarea, csrf with context %}
 {% block title %}AIで表示を作る{% endblock %}
 {% block body %}
-<h1>AIで表示を作る</h1>
-<form method="post" class="card grid" id="design-form">
+<div class="page-head"><h1 class="page-title">AIで表示を作る</h1></div>
+<p class="lead">伝えたいことを書くと、AI が案を3つ作ります。案は次の画面で直せます。</p>
+<form method="post" class="zg-card form-card" id="design-form">
   {{ csrf() }}
-  <label class="field {% if errors.get('kind') %}has-error{% endif %}"><span>種類 <em>必須</em></span>
-    <select name="kind" required><option value="">選んでください</option>
-    {% for k in kinds %}<option {% if values.get('kind') == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
-    </select>{{ error('kind', errors) }}</label>
-  <label class="field wide {% if errors.get('message') %}has-error{% endif %}"><span>伝えたいこと <em>必須</em></span>
-    <textarea name="message" rows="3" maxlength="200" required>{{ values.get('message', '') }}</textarea>{{ error('message', errors) }}</label>
-  {{ field('shop_name', '店名（お祝いは空でも可）', values, errors, required=false) }}
-  {{ field('address_or_url', '住所かURL（下の帯に出ます）', values, errors) }}
-  {{ field('period', '期間（例：12/10〜12/24）', values, errors, required=false) }}
-  <div class="actions"><button class="primary" id="go">案を3つ作る</button> <span class="note">30秒ほどかかることがあります</span></div>
+  <div class="zg-card__content"><div class="zg-form__grid">
+    {% set kind_options = [] %}{% for k in kinds %}{% set _ = kind_options.append((k, k)) %}{% endfor %}
+    {{ select('kind', '種類', kind_options, values.get('kind'), errors, placeholder='選んでください') }}
+    {{ field('shop_name', '店名', values, errors, required=false, hint='お祝いのときは空でかまいません。') }}
+    {{ textarea('message', '伝えたいこと', values, errors, attrs='rows="3" maxlength="200" placeholder="冬のセール 最大半額 12月24日まで"') }}
+    {{ field('address_or_url', '住所かURL', values, errors, hint='下の帯に出ます。') }}
+    {{ field('period', '期間', values, errors, required=false, attrs='placeholder="12/10〜12/24"') }}
+  </div></div>
+  <div class="form-actions">
+    <span class="zg-bar__message" id="wait"><span data-zg-icon="clock"></span>30秒ほどかかることがあります</span>
+    <button class="zg-button zg-button--emphasized" id="go"><span data-zg-icon="bulb"></span>案を3つ作る</button>
+  </div>
 </form>
-<script>document.getElementById("design-form").addEventListener("submit", () => { const b = document.getElementById("go"); b.disabled = true; b.textContent = "作っています…"; });</script>
+<script>
+document.getElementById("design-form").addEventListener("submit", () => {
+  const b = document.getElementById("go");
+  b.setAttribute("aria-disabled", "true"); b.textContent = "作っています…";
+});
+</script>
 {% endblock %}

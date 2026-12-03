@@ -1,0 +1,90 @@
+/* tokens.json から build_tokens.py で生成。手で直さない */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-field: 4px;
+  --radius-button: 8px;
+  --radius-element: 12px;
+  --radius-tile: 16px;
+  --radius-pill: 999px;
+  --control-height: 36px;
+  --control-height-compact: 26px;
+  --focus-width: 2px;
+  --font-sans: "Noto Sans JP", system-ui, -apple-system, "Hiragino Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root, [data-theme="dark"] {
+  --bg: #0E1424;
+  --surface: #151D33;
+  --surface-raised: #1D2742;
+  --shell: #1A2A51;
+  --field: #0E1424;
+  --selected: #1A2A51;
+  --hover: #1D2742;
+  --hairline: #2A3556;
+  --border-control: #7F8FB3;
+  --text: #E8ECF4;
+  --text-muted: #9AA6C0;
+  --on-shell: #E8ECF4;
+  --brand-navy: #1A2A51;
+  --brand-orange: #EC651A;
+  --accent: #EC651A;
+  --accent-hover: #FF7A33;
+  --on-accent: #0E1424;
+  --accent-text: #EC651A;
+  --info: #5B9DFF;
+  --success: #3ECF9A;
+  --warning: #F2B544;
+  --error: #FF6B7A;
+  --on-status: #0E1424;
+  --focus: #9AD3FF;
+  --chart-1: #3F86EB;
+  --chart-2: #22A89F;
+  --chart-3: #8C6EEB;
+  --chart-4: #B08A2A;
+  --chart-5: #D9529A;
+  --shadow-0: 0 0 0.125rem 0 rgba(255,255,255,0.6), 0 0.125rem 0.5rem 0 rgba(0,0,0,0.2);
+  --shadow-1: 0 0 0 0.0625rem rgba(255,255,255,0.35), 0 0.125rem 0.5rem 0 rgba(0,0,0,0.6);
+  --shadow-2: 0 0 0 0.0625rem rgba(255,255,255,0.35), 0 0.625rem 1.875rem 0 rgba(0,0,0,0.6);
+  --shadow-3: 0 0 0 0.0625rem rgba(255,255,255,0.35), 0 1.25rem 5rem 0 rgba(0,0,0,0.6);
+}
+[data-theme="light"] {
+  --bg: #F4F6FA;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --shell: #1A2A51;
+  --field: #FFFFFF;
+  --selected: #EEF2F9;
+  --hover: #F4F6FA;
+  --hairline: #D9DFEA;
+  --border-control: #6B7899;
+  --text: #1A2A51;
+  --text-muted: #4A5675;
+  --on-shell: #E8ECF4;
+  --brand-navy: #1A2A51;
+  --brand-orange: #EC651A;
+  --accent: #B84A0E;
+  --accent-hover: #A8440C;
+  --on-accent: #FFFFFF;
+  --accent-text: #B84A0E;
+  --info: #1F5FCC;
+  --success: #0B7A55;
+  --warning: #8A5A00;
+  --error: #C9283A;
+  --on-status: #FFFFFF;
+  --focus: #1F5FCC;
+  --chart-1: #1F5FCC;
+  --chart-2: #008C80;
+  --chart-3: #6D4AD8;
+  --chart-4: #8C6A12;
+  --chart-5: #B83280;
+  --shadow-0: 0 0 0.125rem 0 rgba(26,42,81,0.2), 0 0.125rem 0.25rem 0 rgba(26,42,81,0.2);
+  --shadow-1: 0 0 0 0.0625rem rgba(26,42,81,0.48), 0 0.125rem 0.5rem 0 rgba(26,42,81,0.3);
+  --shadow-2: 0 0 0 0.0625rem rgba(26,42,81,0.48), 0 0.625rem 1.875rem 0 rgba(26,42,81,0.25);
+  --shadow-3: 0 0 0 0.0625rem rgba(26,42,81,0.48), 0 1.25rem 5rem 0 rgba(26,42,81,0.25);
+}
+:root { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; }

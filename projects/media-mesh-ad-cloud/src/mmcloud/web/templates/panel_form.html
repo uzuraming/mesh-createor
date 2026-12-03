@@ -1,24 +1,38 @@
-{% extends "base.html" %}{% from "_macros.html" import field, error, csrf with context %}
+{% extends "base.html" %}{% from "_macros.html" import field, select, csrf with context %}
 {% block title %}{{ 'パネルの編集' if panel else 'パネルの登録' }}{% endblock %}
 {% block body %}
-<h1>{{ 'パネルの編集' if panel else 'パネルの登録' }}</h1>
-<form method="post" class="card grid">
+<div class="page-head"><h1 class="page-title">{{ 'パネルの編集' if panel else 'パネルの登録' }}</h1></div>
+<form method="post" class="zg-card form-card">
   {{ csrf() }}
-  {{ field('name', '名前', values, errors) }}
-  <label class="field {% if errors.get('site_id') %}has-error{% endif %}"><span>設置先 <em>必須</em></span>
-    <select name="site_id" required><option value="">選んでください</option>
-    {% for site in sites %}<option value="{{ site.id }}" {% if values.get('site_id') == site.id %}selected{% endif %}>{{ site.name }}</option>{% endfor %}
-    </select>{{ error('site_id', errors) }}
-    {% if not sites %}<small><a href="{{ url_for('sites') }}">先に設置先を登録</a>してください</small>{% endif %}
-  </label>
-  {{ field('address', '住所', values, errors) }}
-  {{ field('latitude', '緯度', values, errors, attrs='inputmode="decimal"') }}
-  {{ field('longitude', '経度', values, errors, attrs='inputmode="decimal"') }}
-  {{ field('width', 'ドット数（横）', values, errors, type='number', attrs='min="8" max="4096"') }}
-  {{ field('height', 'ドット数（縦）', values, errors, type='number', attrs='min="8" max="4096"') }}
-  {{ field('orientation', '向き（例：北向き）', values, errors) }}
-  {{ field('lit_from', '点灯開始', values, errors, type='time') }}
-  {{ field('lit_until', '点灯終了', values, errors, type='time') }}
-  <div class="actions"><button class="primary">保存</button> <a href="{{ url_for('panels') }}">戻る</a></div>
+  <div class="zg-card__content">
+  <div class="zg-form">
+    <section class="zg-form__section">
+      <div class="zg-form__section-head"><h3>基本情報</h3><p>一覧とメールに出る名前と場所です。</p></div>
+      <div class="zg-form__grid">
+        {{ field('name', '名前', values, errors, full=true, attrs='placeholder="1号 駅前"') }}
+        {% call select('site_id', '設置先', sites, values.get('site_id'), errors, placeholder='選んでください', value_attr='id', text_attr='name') %}
+          {% if not sites %}<span class="zg-form-message"><a class="zg-link" href="{{ url_for('sites') }}">先に設置先を登録</a>してください。</span>{% endif %}
+        {% endcall %}
+        {{ field('orientation', '向き', values, errors, attrs='placeholder="北向き"') }}
+        {{ field('address', '住所', values, errors, full=true) }}
+        {{ field('latitude', '緯度', values, errors, attrs='inputmode="decimal" placeholder="43.0687"') }}
+        {{ field('longitude', '経度', values, errors, attrs='inputmode="decimal" placeholder="141.3508"') }}
+      </div>
+    </section>
+    <section class="zg-form__section">
+      <div class="zg-form__section-head"><h3>表示</h3><p>ドット数どおりの大きさで動画と静止画を書き出します。</p></div>
+      <div class="zg-form__grid">
+        {{ field('width', 'ドット数（横）', values, errors, type='number', attrs='min="8" max="4096"') }}
+        {{ field('height', 'ドット数（縦）', values, errors, type='number', attrs='min="8" max="4096"') }}
+        {{ field('lit_from', '点灯開始', values, errors, type='time') }}
+        {{ field('lit_until', '点灯終了', values, errors, type='time') }}
+      </div>
+    </section>
+  </div>
+  </div>
+  <div class="form-actions">
+    <button class="zg-button zg-button--emphasized">保存する</button>
+    <a class="zg-button zg-button--transparent" href="{{ url_for('panels') }}">キャンセル</a>
+  </div>
 </form>
 {% endblock %}

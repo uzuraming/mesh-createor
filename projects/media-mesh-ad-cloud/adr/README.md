@@ -17,3 +17,4 @@
 |-----|----------|--------|----------|
 | [0001](0001-gcp-python-gemini.md) | クラウドは GCP（東京）、言語は Python、AI は Vertex AI の Gemini | 承認 | 候補（費用実績の確認後） |
 | [0002](0002-stage1-implementation.md) | 段階1の実装の組み立て | 承認 | 候補（ドメインを標準ライブラリで書き Gherkin で叩く型） |
+| [0003](0003-zigen-design-system.md) | 管理画面に ZIGEN のデザインシステムを使う | 承認 | なし（案件固有） |

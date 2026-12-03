@@ -1,17 +1,21 @@
-{% extends "base.html" %}{% from "_macros.html" import field, csrf with context %}
+{% extends "base.html" %}{% from "_macros.html" import field, csrf, empty_row with context %}
 {% block title %}設置先{% endblock %}
 {% block body %}
-<h1>設置先</h1>
-<table><thead><tr><th>名前</th><th>担当者</th><th>連絡先</th></tr></thead><tbody>
+<div class="page-head"><h1 class="page-title">設置先</h1></div>
+<div class="zg-table-wrap">
+<table class="zg-table"><thead><tr><th>名前</th><th>担当者</th><th>連絡先</th></tr></thead><tbody>
 {% for site in sites %}<tr><td>{{ site.name }}</td><td>{{ site.contact_person or '—' }}</td><td>{{ site.contact or '—' }}</td></tr>
-{% else %}<tr><td colspan="3">まだありません。</td></tr>{% endfor %}
+{% else %}{{ empty_row(3, '設置先がまだありません。下の欄から登録してください。') }}{% endfor %}
 </tbody></table>
-<h2>設置先を登録</h2>
-<form method="post" class="card grid">
+</div>
+<h2 class="section-title">設置先を登録</h2>
+<form method="post" class="zg-card form-card">
   {{ csrf() }}
-  {{ field('name', '名前（例：〇〇商店街）', values, errors) }}
-  {{ field('contact_person', '担当者', values, errors, required=false) }}
-  {{ field('contact', '連絡先', values, errors, required=false) }}
-  <div class="actions"><button class="primary">登録</button></div>
+  <div class="zg-card__content"><div class="zg-form__grid">
+    {{ field('name', '名前', values, errors, full=true, attrs='placeholder="〇〇商店街"') }}
+    {{ field('contact_person', '担当者', values, errors, required=false) }}
+    {{ field('contact', '連絡先', values, errors, required=false, attrs='placeholder="電話番号かメールアドレス"') }}
+  </div></div>
+  <div class="form-actions"><button class="zg-button zg-button--emphasized">登録する</button></div>
 </form>
 {% endblock %}

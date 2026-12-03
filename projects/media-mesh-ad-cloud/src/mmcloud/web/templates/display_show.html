@@ -1,22 +1,33 @@
 {% extends "base.html" %}{% block title %}{{ d.title }}{% endblock %}
 {% block body %}
-<h1>{{ d.title }}</h1>
-<dl class="meta">
+<header class="zg-object-header page-object-header">
+  <nav aria-label="現在の位置"><ol class="zg-breadcrumb"><li><a class="zg-link" href="{{ url_for('displays') }}">表示物</a></li><li><span aria-current="page">{{ d.title }}</span></li></ol></nav>
+  <div class="zg-object-header__row"><div class="zg-object-header__heading">
+    <h1 class="zg-object-header__title">{{ d.title }} <span class="zg-tag">{{ d.category }}</span></h1>
+    <p class="zg-object-header__subtitle">{{ d.kind }} ・ {{ d.seconds }}秒</p>
+  </div></div>
+</header>
+<div class="zg-card form-card"><div class="zg-card__content">
+<dl class="zg-kv">
   <dt>種類</dt><dd>{{ d.kind }}</dd>
-  <dt>区分</dt><dd><span class="badge">{{ d.category }}</span>（屋外広告物の説明用）</dd>
+  <dt>区分</dt><dd>{{ d.category }}（屋外広告物の説明用）</dd>
   <dt>秒数</dt><dd>{{ d.seconds }}秒</dd>
   {% if d.proposal %}<dt>文</dt><dd>{{ d.proposal.line1 }} ／ {{ d.proposal.line2 }} ／ {{ d.proposal.band }}</dd>{% endif %}
   {% if d.upload_name %}<dt>元のファイル</dt><dd>{{ d.upload_name }}</dd>{% endif %}
 </dl>
-<div class="proposals">
+</div></div>
+<div class="cards">
 {% for r in d.renditions %}
-<section class="card">
-  <h2>{{ r.width }}×{{ r.height }}</h2>
-  <video class="led" src="{{ url_for('files', path=r.video_path) }}" width="{{ r.width * 4 }}" height="{{ r.height * 4 }}" autoplay loop muted playsinline></video>
-  <p><a class="button primary" href="{{ url_for('files', path=r.video_path, download=1) }}">動画（mp4）</a>
-     <a class="button" href="{{ url_for('files', path=r.image_path, download=1) }}">静止画（png）</a></p>
-</section>
+<article class="zg-card">
+  <div class="zg-card__header"><div class="zg-card__heading"><h2 class="zg-card__title">{{ r.width }}×{{ r.height }}</h2><p class="zg-card__subtitle">実寸の4倍で表示</p></div></div>
+  <div class="zg-card__content"><video class="led" src="{{ url_for('files', path=r.video_path) }}" width="{{ r.width * 4 }}" height="{{ r.height * 4 }}" autoplay loop muted playsinline></video></div>
+  <div class="zg-card__footer">
+    <a class="zg-button zg-button--compact" href="{{ url_for('files', path=r.image_path, download=1) }}"><span data-zg-icon="download"></span>静止画（png）を保存する</a>
+    <a class="zg-button zg-button--compact" href="{{ url_for('files', path=r.video_path, download=1) }}"><span data-zg-icon="download"></span>動画（mp4）を保存する</a>
+  </div>
+</article>
 {% endfor %}
 </div>
-<p class="note">段階1では、ダウンロードした動画を既存製品の「プログラムアップロード」から登録して流します。</p>
+<div class="zg-message-strip zg-message-strip--information" role="status"><span class="zg-message-strip__icon"><span data-zg-icon="info"></span></span>
+  <span class="zg-message-strip__text">段階1では、保存した動画を既存製品の「プログラムアップロード」から登録して流します。</span></div>
 {% endblock %}
