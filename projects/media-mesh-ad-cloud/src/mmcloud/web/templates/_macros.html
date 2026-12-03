@@ -1,0 +1,22 @@
+{% macro field(name, label, values, errors, type="text", required=true, attrs="") -%}
+<label class="field {% if errors.get(name) %}has-error{% endif %}">
+  <span>{{ label }}{% if required %} <em>必須</em>{% endif %}</span>
+  <input type="{{ type }}" name="{{ name }}" value="{{ values.get(name, '') if values.get(name) is not none else '' }}" {% if required %}required{% endif %} {{ attrs|safe }}>
+  {% if errors.get(name) %}<small class="error">{{ errors[name] }}</small>{% endif %}
+</label>
+{%- endmacro %}
+{% macro error(name, errors) -%}
+{% if errors.get(name) %}<small class="error">{{ errors[name] }}</small>{% endif %}
+{%- endmacro %}
+{% macro csrf() -%}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{%- endmacro %}
+{% macro panel_checks(panels, selected, errors) -%}
+<fieldset class="field {% if errors.get('panel_ids') %}has-error{% endif %}">
+  <legend>書き出すパネル <em>必須</em>（ドット数ごとに1本ずつ作ります）</legend>
+  {% for p in panels %}
+  <label class="check"><input type="checkbox" name="panel_ids" value="{{ p.id }}" {% if p.id in selected %}checked{% endif %}> {{ p.name }}（{{ p.size_label }}）</label>
+  {% else %}
+  <p>パネルがまだありません。先に <a href="{{ url_for('panel_new') }}">パネルを登録</a> してください。</p>
+  {% endfor %}
+  {% if errors.get('panel_ids') %}<small class="error">{{ errors['panel_ids'] }}</small>{% endif %}
+</fieldset>
+{%- endmacro %}

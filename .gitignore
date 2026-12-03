@@ -28,3 +28,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# 案件コードを手元で動かしたときのデータ置き場
+**/.data/
+.venv-ci/

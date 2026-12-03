@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "_macros.html" import field, csrf with context %}
+{% block title %}設置先{% endblock %}
+{% block body %}
+<h1>設置先</h1>
+<table><thead><tr><th>名前</th><th>担当者</th><th>連絡先</th></tr></thead><tbody>
+{% for site in sites %}<tr><td>{{ site.name }}</td><td>{{ site.contact_person or '—' }}</td><td>{{ site.contact or '—' }}</td></tr>
+{% else %}<tr><td colspan="3">まだありません。</td></tr>{% endfor %}
+</tbody></table>
+<h2>設置先を登録</h2>
+<form method="post" class="card grid">
+  {{ csrf() }}
+  {{ field('name', '名前（例：〇〇商店街）', values, errors) }}
+  {{ field('contact_person', '担当者', values, errors, required=false) }}
+  {{ field('contact', '連絡先', values, errors, required=false) }}
+  <div class="actions"><button class="primary">登録</button></div>
+</form>
+{% endblock %}

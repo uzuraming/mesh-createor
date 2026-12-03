@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}操作記録{% endblock %}
+{% block body %}
+<h1>操作記録</h1>
+<table><thead><tr><th>日時（UTC）</th><th>誰が</th><th>何を</th><th>対象</th><th>内容</th></tr></thead><tbody>
+{% for e in entries %}
+<tr><td>{{ e.at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ users.get(e.actor_id, e.actor_id) }}</td><td>{{ e.action }}</td><td>{{ e.target_type }} {{ e.target_id[:8] }}</td><td><code>{{ e.detail|tojson }}</code></td></tr>
+{% else %}<tr><td colspan="5">まだありません。</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

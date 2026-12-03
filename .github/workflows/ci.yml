@@ -46,6 +46,35 @@ jobs:
       - name: unittest（標準ライブラリのみ）
         run: python3 -m unittest discover -s tests -v
 
+  project-unit-tests:
+    name: 案件コードの単体テスト
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # projects/<案件>/src/tests があれば走らせる。依存は案件側のファイルで宣言する:
+      #   src/apt-packages.txt（apt で入れるもの）、src/requirements.txt（pip で入れるもの）
+      - name: 案件の src/tests を実行
+        run: |
+          shopt -s nullglob
+          fail=0
+          for src in projects/*/src/; do
+            [ -d "${src}tests" ] || continue
+            echo "== $src =="
+            if [ -f "${src}apt-packages.txt" ]; then
+              pkgs=$(grep -v '^\s*#' "${src}apt-packages.txt" | xargs)
+              [ -n "$pkgs" ] && sudo apt-get update -qq && sudo apt-get install -y -qq $pkgs
+            fi
+            python3 -m venv "${src}.venv-ci"
+            if [ -f "${src}requirements.txt" ]; then
+              "${src}.venv-ci/bin/pip" install -q -r "${src}requirements.txt"
+            fi
+            (cd "$src" && .venv-ci/bin/python -m unittest discover -s tests -t . -v) || fail=1
+          done
+          exit $fail
+
   estimation:
     name: 見積りスクリプトのスモーク
     runs-on: ubuntu-latest

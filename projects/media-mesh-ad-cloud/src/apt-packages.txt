@@ -1,0 +1,3 @@
+# CI（本丸の ci.yml）がこの案件の単体テスト前に apt で入れるもの
+ffmpeg
+fonts-ipafont-gothic

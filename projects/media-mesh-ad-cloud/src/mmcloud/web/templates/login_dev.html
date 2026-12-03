@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}ログイン（開発用）{% endblock %}
+{% block body %}
+<h1>ログイン（開発用）</h1>
+<p class="note">開発用のログインです。本番では Firebase Authentication に切り替わります。</p>
+{% if users %}
+<form method="post" action="{{ url_for('login_dev') }}" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ request.args.get('next', '/') }}">
+  <label class="field"><span>利用者</span>
+    <select name="email">{% for u in users %}<option value="{{ u.email }}">{{ u.display_name }}（{{ u.email }}）</option>{% endfor %}</select>
+  </label>
+  <button class="primary">ログイン</button>
+</form>
+{% else %}
+<p>利用者がいません。環境変数 <code>MMCLOUD_DEV_ADMIN=メールアドレス</code> を付けて起動してください。</p>
+{% endif %}
+{% endblock %}

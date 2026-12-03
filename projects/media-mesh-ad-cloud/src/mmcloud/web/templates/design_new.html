@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% from "_macros.html" import field, error, csrf with context %}
+{% block title %}AIで表示を作る{% endblock %}
+{% block body %}
+<h1>AIで表示を作る</h1>
+<form method="post" class="card grid" id="design-form">
+  {{ csrf() }}
+  <label class="field {% if errors.get('kind') %}has-error{% endif %}"><span>種類 <em>必須</em></span>
+    <select name="kind" required><option value="">選んでください</option>
+    {% for k in kinds %}<option {% if values.get('kind') == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+    </select>{{ error('kind', errors) }}</label>
+  <label class="field wide {% if errors.get('message') %}has-error{% endif %}"><span>伝えたいこと <em>必須</em></span>
+    <textarea name="message" rows="3" maxlength="200" required>{{ values.get('message', '') }}</textarea>{{ error('message', errors) }}</label>
+  {{ field('shop_name', '店名（お祝いは空でも可）', values, errors, required=false) }}
+  {{ field('address_or_url', '住所かURL（下の帯に出ます）', values, errors) }}
+  {{ field('period', '期間（例：12/10〜12/24）', values, errors, required=false) }}
+  <div class="actions"><button class="primary" id="go">案を3つ作る</button> <span class="note">30秒ほどかかることがあります</span></div>
+</form>
+<script>document.getElementById("design-form").addEventListener("submit", () => { const b = document.getElementById("go"); b.disabled = true; b.textContent = "作っています…"; });</script>
+{% endblock %}

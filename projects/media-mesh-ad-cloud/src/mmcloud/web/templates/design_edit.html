@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% from "_macros.html" import field, error, csrf, panel_checks with context %}
+{% block title %}案を直して書き出す{% endblock %}
+{% block body %}
+<h1>案{{ index + 1 }}を直して書き出す</h1>
+<div class="split">
+<form method="post" class="card" id="edit">
+  {{ csrf() }}
+  {{ field('line1', '1行目（' ~ line1_max ~ '文字以内）', values, errors, attrs='maxlength="' ~ line1_max ~ '"') }}
+  {{ field('line2', '2行目（' ~ line2_max ~ '文字以内）', values, errors, required=false, attrs='maxlength="' ~ line2_max ~ '"') }}
+  {{ field('band', '下の帯（住所かURL）', values, errors) }}
+  <label class="field {% if errors.get('template') %}has-error{% endif %}"><span>絵柄</span>
+    <select name="template">{% for t in templates.all() %}<option value="{{ t.id }}" {% if values.template == t.id %}selected{% endif %}>{{ t.label }}</option>{% endfor %}</select>{{ error('template', errors) }}</label>
+  <div class="colors">
+    <label class="field"><span>文字色</span><input type="color" name="fg" value="{{ values.fg }}"></label>
+    <label class="field"><span>背景色</span><input type="color" name="bg" value="{{ values.bg }}"></label>
+  </div>
+  {{ field('seconds', '秒数', {'seconds': request.form.get('seconds', 10)}, errors, type='number', attrs='min="3" max="60"') }}
+  {{ panel_checks(panels, selected, errors) }}
+  <div class="actions"><button class="primary" id="go">動画と静止画を書き出す</button> <a href="{{ url_for('design_show', draft_id=draft.id) }}">案の一覧へ戻る</a></div>
+</form>
+<div class="card">
+  <h2>見え方</h2>
+  {% for w, h in sizes %}
+  <figure><img class="led live" data-w="{{ w }}" data-h="{{ h }}" width="{{ w * 4 }}" height="{{ h * 4 }}" alt="{{ w }}×{{ h }}"><figcaption>{{ w }}×{{ h }}（実寸の4倍）</figcaption></figure>
+  {% endfor %}
+  <p class="note">静止画です。帯が長いときは、動画では横に流れます。</p>
+</div>
+</div>
+<script>
+const form = document.getElementById("edit");
+const base = "{{ url_for('design_preview', draft_id=draft.id, index=index) }}";
+let timer;
+function refresh() {
+  const q = new URLSearchParams();
+  for (const k of ["line1", "line2", "band", "template", "fg", "bg"]) q.set(k, form.elements[k].value);
+  document.querySelectorAll("img.live").forEach(img => {
+    q.set("w", img.dataset.w); q.set("h", img.dataset.h);
+    img.src = base.replace(/\.png$/, "") + ".png?" + q.toString();
+  });
+}
+form.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 300); });
+form.addEventListener("submit", () => { const b = document.getElementById("go"); b.disabled = true; b.textContent = "書き出しています…"; });
+refresh();
+</script>
+{% endblock %}

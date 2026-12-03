@@ -1,0 +1,8 @@
+# 本番（Cloud Run）で使う依存。ドメイン（mmcloud/domain）と Gherkin のステップは標準ライブラリだけで動く。
+Flask==3.1.3
+gunicorn==27.0.1
+pillow==13.0.0
+google-cloud-firestore==2.34.1
+google-cloud-storage==3.17.2
+google-genai==3.7.0
+firebase-admin==7.8.0

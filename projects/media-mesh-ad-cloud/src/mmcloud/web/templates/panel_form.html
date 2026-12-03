@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% from "_macros.html" import field, error, csrf with context %}
+{% block title %}{{ 'パネルの編集' if panel else 'パネルの登録' }}{% endblock %}
+{% block body %}
+<h1>{{ 'パネルの編集' if panel else 'パネルの登録' }}</h1>
+<form method="post" class="card grid">
+  {{ csrf() }}
+  {{ field('name', '名前', values, errors) }}
+  <label class="field {% if errors.get('site_id') %}has-error{% endif %}"><span>設置先 <em>必須</em></span>
+    <select name="site_id" required><option value="">選んでください</option>
+    {% for site in sites %}<option value="{{ site.id }}" {% if values.get('site_id') == site.id %}selected{% endif %}>{{ site.name }}</option>{% endfor %}
+    </select>{{ error('site_id', errors) }}
+    {% if not sites %}<small><a href="{{ url_for('sites') }}">先に設置先を登録</a>してください</small>{% endif %}
+  </label>
+  {{ field('address', '住所', values, errors) }}
+  {{ field('latitude', '緯度', values, errors, attrs='inputmode="decimal"') }}
+  {{ field('longitude', '経度', values, errors, attrs='inputmode="decimal"') }}
+  {{ field('width', 'ドット数（横）', values, errors, type='number', attrs='min="8" max="4096"') }}
+  {{ field('height', 'ドット数（縦）', values, errors, type='number', attrs='min="8" max="4096"') }}
+  {{ field('orientation', '向き（例：北向き）', values, errors) }}
+  {{ field('lit_from', '点灯開始', values, errors, type='time') }}
+  {{ field('lit_until', '点灯終了', values, errors, type='time') }}
+  <div class="actions"><button class="primary">保存</button> <a href="{{ url_for('panels') }}">戻る</a></div>
+</form>
+{% endblock %}

@@ -16,3 +16,4 @@
 | ADR | タイトル | Status | 横断候補 |
 |-----|----------|--------|----------|
 | [0001](0001-gcp-python-gemini.md) | クラウドは GCP（東京）、言語は Python、AI は Vertex AI の Gemini | 承認 | 候補（費用実績の確認後） |
+| [0002](0002-stage1-implementation.md) | 段階1の実装の組み立て | 承認 | 候補（ドメインを標準ライブラリで書き Gherkin で叩く型） |

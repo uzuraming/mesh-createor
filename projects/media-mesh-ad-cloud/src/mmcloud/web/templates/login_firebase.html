@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block title %}ログイン{% endblock %}
+{% block body %}
+<h1>ログイン</h1>
+<form id="login" class="card">
+  <label class="field"><span>メールアドレス</span><input type="email" name="email" required autocomplete="username"></label>
+  <label class="field"><span>パスワード</span><input type="password" name="password" required autocomplete="current-password"></label>
+  <button class="primary">ログイン</button>
+  <p id="msg" class="error"></p>
+</form>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, inMemoryPersistence, setPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const auth = getAuth(initializeApp({{ firebase|tojson }}));
+await setPersistence(auth, inMemoryPersistence);  // ブラウザにはサーバーのセッション Cookie だけを残す
+const form = document.getElementById("login"), msg = document.getElementById("msg");
+form.addEventListener("submit", async (e) => {
+  e.preventDefault(); msg.textContent = "";
+  try {
+    const cred = await signInWithEmailAndPassword(auth, form.email.value, form.password.value);
+    const res = await fetch("{{ url_for('login_firebase') }}", {
+      method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": "{{ csrf_token() }}"},
+      body: JSON.stringify({idToken: await cred.user.getIdToken()})});
+    await signOut(auth);
+    if (!res.ok) { msg.textContent = (await res.json()).error || "ログインできませんでした"; return; }
+    const next = new URLSearchParams(location.search).get("next") || "/";
+    location.href = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  } catch (err) { msg.textContent = "メールアドレスかパスワードが違います"; }
+});
+</script>
+{% endblock %}

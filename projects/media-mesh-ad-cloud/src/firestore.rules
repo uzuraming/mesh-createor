@@ -1,0 +1,10 @@
+rules_version = '2';
+// Firestore にはサーバー（Cloud Run のサービスアカウント）だけが読み書きする。
+// ブラウザなどのクライアントからは一切触らせない（操作記録の書き換えもここで防ぐ）。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

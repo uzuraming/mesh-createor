@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% from "_macros.html" import field, error, csrf, panel_checks with context %}
+{% block title %}企業広告の素材を変換{% endblock %}
+{% block body %}
+<h1>企業広告の素材を変換</h1>
+<p class="note">持ち込みの画像・動画を、パネルのドット数に合わせて変換します。縦横比は保ち、余白は黒で埋めます。区分は「広告」になります。</p>
+<form method="post" enctype="multipart/form-data" class="card">
+  {{ csrf() }}
+  {{ field('title', '名前', values, errors) }}
+  {{ field('industry', '業種（除外ルール用）', values, errors, required=false) }}
+  <label class="field {% if errors.get('file') %}has-error{% endif %}"><span>ファイル <em>必須</em>（png/jpg/gif/webp/mp4/mov/webm、50MBまで）</span>
+    <input type="file" name="file" accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm" required>{{ error('file', errors) }}</label>
+  {{ field('seconds', '秒数', values, errors, type='number', attrs='min="3" max="60"') }}
+  {{ panel_checks(panels, selected, errors) }}
+  <div class="actions"><button class="primary">変換する</button></div>
+</form>
+{% endblock %}

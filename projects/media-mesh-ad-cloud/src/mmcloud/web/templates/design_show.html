@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf with context %}
+{% block title %}表示の案{% endblock %}
+{% block body %}
+<h1>表示の案</h1>
+<p class="summary">{{ draft.request.kind }} ／ {{ draft.request.message }}{% if draft.request.shop_name %} ／ {{ draft.request.shop_name }}{% endif %}</p>
+{% if draft.ai_failed %}<p class="alert">AI がうまく案を返さなかったため、型だけで作った案を含めています。</p>{% endif %}
+<div class="proposals">
+{% for p in draft.proposals %}
+  {% set i = loop.index0 %}
+  <section class="card proposal">
+    <h2>案{{ loop.index }} <small>{{ p.direction }}{% if p.source == 'fallback' %}（型だけの案）{% endif %}</small></h2>
+    <div class="previews">
+    {% for w, h in sizes %}
+      <figure><img class="led" src="{{ url_for('design_preview', draft_id=draft.id, index=i, w=w, h=h) }}" width="{{ w * 3 }}" height="{{ h * 3 }}" alt="案{{ loop.index }} {{ w }}×{{ h }}"><figcaption>{{ w }}×{{ h }}</figcaption></figure>
+    {% endfor %}
+    </div>
+    <p>{{ p.line1 }} ／ {{ p.line2 }} ／ 絵柄：{{ templates.get(p.template).label if templates.get(p.template) else p.template }}</p>
+    <a class="button primary" href="{{ url_for('design_edit', draft_id=draft.id, index=i) }}">この案を直して書き出す</a>
+  </section>
+{% endfor %}
+</div>
+<form method="post" action="{{ url_for('design_regenerate', draft_id=draft.id) }}">
+  {{ csrf() }}
+  <button {% if remaining == 0 %}disabled{% endif %}>作り直す（あと{{ remaining }}回）</button>
+</form>
+{% endblock %}

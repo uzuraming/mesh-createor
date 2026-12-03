@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}{{ d.title }}{% endblock %}
+{% block body %}
+<h1>{{ d.title }}</h1>
+<dl class="meta">
+  <dt>種類</dt><dd>{{ d.kind }}</dd>
+  <dt>区分</dt><dd><span class="badge">{{ d.category }}</span>（屋外広告物の説明用）</dd>
+  <dt>秒数</dt><dd>{{ d.seconds }}秒</dd>
+  {% if d.proposal %}<dt>文</dt><dd>{{ d.proposal.line1 }} ／ {{ d.proposal.line2 }} ／ {{ d.proposal.band }}</dd>{% endif %}
+  {% if d.upload_name %}<dt>元のファイル</dt><dd>{{ d.upload_name }}</dd>{% endif %}
+</dl>
+<div class="proposals">
+{% for r in d.renditions %}
+<section class="card">
+  <h2>{{ r.width }}×{{ r.height }}</h2>
+  <video class="led" src="{{ url_for('files', path=r.video_path) }}" width="{{ r.width * 4 }}" height="{{ r.height * 4 }}" autoplay loop muted playsinline></video>
+  <p><a class="button primary" href="{{ url_for('files', path=r.video_path, download=1) }}">動画（mp4）</a>
+     <a class="button" href="{{ url_for('files', path=r.image_path, download=1) }}">静止画（png）</a></p>
+</section>
+{% endfor %}
+</div>
+<p class="note">段階1では、ダウンロードした動画を既存製品の「プログラムアップロード」から登録して流します。</p>
+{% endblock %}
