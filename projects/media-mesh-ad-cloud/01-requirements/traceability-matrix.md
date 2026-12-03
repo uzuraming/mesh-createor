@@ -3,11 +3,11 @@
 > 課題 → 要求 → 要件 → feature → テスト の追跡関係を1枚で見る。
 > 目的: 孤立要件（由来のない要件）と抜け（対応 feature/テストのない要件）を検出する。
 > 2026-12-03 時点。段階1の feature（panel-management / ai-design / user-management）は作成済みで、
-> `bdd/run.py` で 53 シナリオが通る。それ以外の feature は段階2以降で作る。
+> `bdd/run.py` で 54 シナリオが通る。それ以外の feature は段階2以降で作る。
 
 | 課題ID | 要求ID | 機能要件ID | 非機能要件ID | feature | テスト/シナリオ | 状態 |
 |--------|--------|------------|--------------|---------|------------------|------|
-| IS-04 | RQ-01 | FR-101〜104 | — | panel-management.feature | 17 シナリオ（@F1） | 実装 |
+| IS-04 | RQ-01 | FR-101〜104 | — | panel-management.feature | 18 シナリオ（@F1） | 実装 |
 | IS-01, IS-06 | RQ-02 | FR-201〜208 | NFR-03, 11, 12 | ai-design.feature | 29 シナリオ（@F2）＋ src/tests/test_renderer.py | 実装 |
 | IS-01, IS-02 | RQ-03 | FR-301〜306 | NFR-02 | slots-and-schedule.feature | 未作成 | ドラフト |
 | IS-02, IS-06 | RQ-04 | FR-401〜405 | NFR-04, 05 | qr-application.feature | 未作成 | ドラフト |
@@ -37,4 +37,4 @@
 |------|-----|
 | 要求 → 要件 カバー率 | 15 / 15 |
 | 機能要件 → feature カバー率 | 3 / 12 feature（段階1分。FR-1201 は ai-design.feature で検証） |
-| feature → テスト カバー率 | 53 / 53 シナリオ（すべてステップ定義あり・緑） |
+| feature → テスト カバー率 | 54 / 54 シナリオ（すべてステップ定義あり・緑） |

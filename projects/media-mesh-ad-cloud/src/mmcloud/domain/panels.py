@@ -160,23 +160,22 @@ class PanelService:
 
     def check_silent(self) -> list[Panel]:
         """定期処理（Cloud Scheduler）から呼ぶ。新たに連絡なしになったパネルを知らせる。"""
-        newly_silent = []
-        for panel in self.panels.list():
-            status, _ = self.status_of(panel)
-            if status == STATUS_SILENT and not panel.silent_alerted:
-                panel.silent_alerted = True
-                self.panels.save(panel)
-                newly_silent.append(panel)
-        if newly_silent:
-            admins = [u.email for u in self.users.list() if u.role == ROLE_ZIGEN and u.active]
-            if admins:
-                lines = [f"- {p.name}（{p.address}） 最終通信 {p.last_seen_at:%Y-%m-%d %H:%M} UTC"
-                         for p in newly_silent]
-                self.mailer.send(
-                    admins,
-                    f"[Media Mesh] 連絡なしのパネルが{len(newly_silent)}面あります",
-                    "次のパネルから問い合わせが来ていません。\n\n" + "\n".join(lines),
-                )
-            for p in newly_silent:
-                self.auditor.record("system", "panel.silent", "panel", p.id)
+        newly_silent = [p for p in self.panels.list()
+                        if self.status_of(p)[0] == STATUS_SILENT and not p.silent_alerted]
+        if not newly_silent:
+            return []
+        admins = [u.email for u in self.users.list() if u.role == ROLE_ZIGEN and u.active]
+        if admins:
+            lines = [f"- {p.name}（{p.address}） 最終通信 {p.last_seen_at:%Y-%m-%d %H:%M} UTC"
+                     for p in newly_silent]
+            # 送れなかったら例外のまま返し、「知らせ済み」にしない（次の確認でもう一度送る）
+            self.mailer.send(
+                admins,
+                f"[Media Mesh] 連絡なしのパネルが{len(newly_silent)}面あります",
+                "次のパネルから問い合わせが来ていません。\n\n" + "\n".join(lines),
+            )
+        for p in newly_silent:
+            p.silent_alerted = True
+            self.panels.save(p)
+            self.auditor.record("system", "panel.silent", "panel", p.id)
         return newly_silent

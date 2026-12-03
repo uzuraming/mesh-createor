@@ -20,7 +20,7 @@ mmcloud/
 │   ├── gemini.py     Vertex AI の Gemini
 │   ├── auth.py       Firebase Authentication（本番）／開発用ログイン
 │   ├── renderer.py   Pillow + ffmpeg でドット数どおりに書き出す
-│   ├── mailer.py     SMTP／ログに出すだけ
+│   ├── mailer.py     SendGrid（Web API v3）／ログに出すだけ
 │   └── memory.py     手元・テスト用の代わり
 ├── web/         管理画面（Flask）
 ├── config.py    環境変数から部品を組み立てる（一覧は先頭の表）
@@ -82,16 +82,19 @@ gcloud storage buckets add-iam-policy-binding gs://$PROJECT-media \
 # 秘匿値は Secret Manager へ（値は画面に出さない）
 python3 -c "import secrets;print(secrets.token_hex(32))" | gcloud secrets create mmcloud-secret-key --data-file=-
 python3 -c "import secrets;print(secrets.token_hex(32))" | gcloud secrets create mmcloud-task-token --data-file=-
-printf '%s' '<SMTP のパスワード>' | gcloud secrets create mmcloud-smtp-password --data-file=-
-for s in mmcloud-secret-key mmcloud-task-token mmcloud-smtp-password; do
+# SendGrid の API キー（権限は Mail Send だけにして発行する）
+printf '%s' '<SendGrid の API キー>' | gcloud secrets create mmcloud-sendgrid-api-key --data-file=-
+for s in mmcloud-secret-key mmcloud-task-token mmcloud-sendgrid-api-key; do
   gcloud secrets add-iam-policy-binding $s --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
 done
 
 # デプロイ（最小インスタンス0）
 gcloud run deploy mmcloud --source . --region=$REGION --service-account=$SA \
   --min-instances=0 --max-instances=2 --memory=1Gi --cpu=1 --allow-unauthenticated \
-  --set-env-vars=MMCLOUD_ENV=production,MMCLOUD_STORE=gcp,MMCLOUD_AI=gemini,MMCLOUD_AUTH=firebase,MMCLOUD_MAIL=smtp,GOOGLE_CLOUD_PROJECT=$PROJECT,MMCLOUD_BUCKET=$PROJECT-media,FIREBASE_API_KEY=<Webアプリのキー>,FIREBASE_AUTH_DOMAIN=$PROJECT.firebaseapp.com,SMTP_HOST=<ホスト>,SMTP_PORT=587,SMTP_USER=<ユーザー>,MAIL_FROM=<送信元> \
-  --set-secrets=MMCLOUD_SECRET_KEY=mmcloud-secret-key:latest,MMCLOUD_TASK_TOKEN=mmcloud-task-token:latest,SMTP_PASSWORD=mmcloud-smtp-password:latest
+  --set-env-vars=MMCLOUD_ENV=production,MMCLOUD_STORE=gcp,MMCLOUD_AI=gemini,MMCLOUD_AUTH=firebase,MMCLOUD_MAIL=sendgrid,GOOGLE_CLOUD_PROJECT=$PROJECT,MMCLOUD_BUCKET=$PROJECT-media,FIREBASE_API_KEY=<Webアプリのキー>,FIREBASE_AUTH_DOMAIN=$PROJECT.firebaseapp.com,MAIL_FROM=<SendGrid で認証済みの送信元アドレス> \
+  --set-secrets=MMCLOUD_SECRET_KEY=mmcloud-secret-key:latest,MMCLOUD_TASK_TOKEN=mmcloud-task-token:latest,SENDGRID_API_KEY=mmcloud-sendgrid-api-key:latest
+
+# SendGrid 側の準備: 送信元のドメイン認証（Domain Authentication）か、単一送信元の認証を済ませておく
 
 # 最初の管理者（Firestore に書く）
 MMCLOUD_STORE=gcp MMCLOUD_BUCKET=$PROJECT-media GOOGLE_CLOUD_PROJECT=$PROJECT \

@@ -13,8 +13,9 @@
 | GEMINI_MODEL | gemini-2.5-flash | 使うモデル |
 | MMCLOUD_AUTH | dev | dev / firebase |
 | FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN | | 画面のログイン用（公開してよい値） |
-| MMCLOUD_MAIL | console | console / smtp |
-| SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM | | smtp のとき |
+| MMCLOUD_MAIL | console | console / sendgrid |
+| SENDGRID_API_KEY | | sendgrid のとき。本番は Secret Manager から渡す |
+| MAIL_FROM, MAIL_FROM_NAME | / Media Mesh | 送信元（SendGrid で認証済みのアドレス） |
 | MMCLOUD_TASK_TOKEN | | 定期処理（Cloud Scheduler）から呼ぶときの合言葉 |
 | MMCLOUD_SILENT_MINUTES | 15 | 「連絡なし」の閾値（Q-15 で決まるまでの仮置き） |
 | MMCLOUD_MAX_REGENERATIONS | 5 | AI の作り直し回数の上限（Q-19 で決まるまでの仮置き） |
@@ -77,8 +78,8 @@ def build_services() -> Services:
             problems.append("MMCLOUD_AI=gemini")
         if auth_kind != "firebase":
             problems.append("MMCLOUD_AUTH=firebase")
-        if mail_kind != "smtp":
-            problems.append("MMCLOUD_MAIL=smtp")
+        if mail_kind != "sendgrid":
+            problems.append("MMCLOUD_MAIL=sendgrid")
         if len(secret_key) < 32:
             problems.append("MMCLOUD_SECRET_KEY（32文字以上）")
         if not env("MMCLOUD_TASK_TOKEN"):
@@ -127,10 +128,13 @@ def build_services() -> Services:
         from .adapters.auth import DevAuth
         auth = DevAuth()
 
-    if mail_kind == "smtp":
-        from .adapters.mailer import SmtpMailer
-        mailer = SmtpMailer(env("SMTP_HOST"), int(env("SMTP_PORT", "587")), env("SMTP_USER"),
-                            env("SMTP_PASSWORD"), env("MAIL_FROM"))
+    if mail_kind == "sendgrid":
+        from .adapters.mailer import SendGridMailer
+        try:
+            mailer = SendGridMailer(env("SENDGRID_API_KEY"), env("MAIL_FROM"),
+                                    env("MAIL_FROM_NAME", "Media Mesh"))
+        except ValueError as e:
+            raise ConfigError(str(e)) from e
     else:
         from .adapters.mailer import ConsoleMailer
         mailer = ConsoleMailer()

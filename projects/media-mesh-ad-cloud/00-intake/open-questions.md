@@ -48,6 +48,7 @@
 | ID | 質問 | 回答 | 反映先 | 回答日 |
 |------|------|------|--------|--------|
 | D-01 | クラウド・言語・AI に何を使うか | GCP（asia-northeast1）、Python、Vertex AI の Gemini（小林が決定済み） | adr/0001-gcp-python-gemini.md | 2026-12-03（原本記載） |
+| D-02 | メール送信サービスに何を使うか | SendGrid | adr/0002-stage1-implementation.md、src/mmcloud/adapters/mailer.py | 2026-12-03 |
 
 ## 前提・仮定（回答が来るまで仮置きで進める内容）
 > 仮置きで進めた前提は、後で覆るとリスク。`risk-register.md` にも登録する。

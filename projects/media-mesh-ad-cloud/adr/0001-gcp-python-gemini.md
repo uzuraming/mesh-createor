@@ -16,7 +16,7 @@
 GCP 東京リージョン（asia-northeast1）で、Python で組む。AI は Vertex AI の Gemini を使う。
 主な部品は原本の「技術構成」のとおり：Cloud Run（最小インスタンス0）、Cloud Run jobs（ffmpeg）、
 Cloud Tasks、Cloud Scheduler、Firestore、Cloud Storage（期限付き URL）、Firebase Authentication、
-Secret Manager（機械の鍵）、Stripe Checkout、外部のメール送信サービス、Cloud Logging/Monitoring と予算アラート。
+Secret Manager（機械の鍵）、Stripe Checkout、メール送信は SendGrid（2026-12-03 決定）、Cloud Logging/Monitoring と予算アラート。
 
 ## Consequences（結果・トレードオフ）
 - 良い影響:
@@ -24,7 +24,7 @@ Secret Manager（機械の鍵）、Stripe Checkout、外部のメール送信サ
   - 既存の映像処理をそのまま流用できる
 - 悪い影響 / 受け入れるコスト:
   - Firestore は集計が苦手。再生記録を1件ずつ書くと書き込みの無料枠を超えうる（RK-04）→ まとめ書き・集計値保存で設計する
-  - GCP にはメール送信機能がなく、外部サービスが1つ増える
+  - GCP にはメール送信機能がなく、外部サービス（SendGrid）が1つ増える
   - GCP は予算を超えても自動では止まらない → 予算アラートを必ず入れる
   - Cloud Run の最小インスタンス0は、最初のアクセスが遅くなる（コールドスタート）
 - 見送った代替案とその理由:

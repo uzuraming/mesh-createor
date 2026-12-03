@@ -180,10 +180,27 @@ def _(ctx, n):
     ctx.w.clock.advance(timedelta(minutes=int(n)))
 
 
+@given(r'メールの送信が (?P<n>\d+) 回失敗する')
+def _(ctx, n):
+    mailer = ctx.w.mailer
+    original = mailer.send
+    remaining = [int(n)]
+
+    def flaky(to, subject, body):
+        if remaining[0] > 0:
+            remaining[0] -= 1
+            raise RuntimeError("送信サービスが落ちている")
+        original(to, subject, body)
+    mailer.send = flaky
+
+
 @step(r'(?:さらに )?(?P<n>\d+) 分たってから連絡なしの確認が動く')
 def _(ctx, n):
     ctx.w.clock.advance(timedelta(minutes=int(n)))
-    ctx.w.panels.check_silent()
+    try:
+        ctx.w.panels.check_silent()
+    except RuntimeError:
+        pass  # 定期処理は失敗で終わり、次の回にまた動く
 
 
 def _status_rows(ctx):
