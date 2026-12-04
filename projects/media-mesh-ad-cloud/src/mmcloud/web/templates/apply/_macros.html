@@ -6,7 +6,7 @@
 {%- endmacro %}
 {% macro summary(a, end_date) -%}
 <dl class="zg-kv">
-  <dt>種類</dt><dd>{{ a.plan_label }}{% if a.plan == 'notice' %}（{{ a.request.kind }}）{% endif %}</dd>
+  <dt>種類</dt><dd>{{ a.plan_label }}（{{ a.request.kind }}）</dd>
   {% if a.proposal %}<dt>表示する文</dt><dd>{{ a.proposal.line1 }} {{ a.proposal.line2 }}</dd>{% endif %}
   {% if a.start_date %}<dt>表示する日</dt><dd>{{ a.start_date }}{% if end_date and end_date != a.start_date %} 〜 {{ end_date }}（{{ a.days }}日間）{% endif %}</dd>{% endif %}
   <dt>料金</dt><dd>{{ '{:,}'.format(a.amount) }}円（税込）</dd>

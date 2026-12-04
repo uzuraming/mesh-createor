@@ -32,7 +32,7 @@
 | STRIPE_WEBHOOK_SECRET | | Stripe の通知の署名を確かめる鍵（whsec_...）。無くても戻り画面で支払いを確かめる |
 | MMCLOUD_PUBLIC_URL | 開いている画面の URL | QR に入れる URL の頭（例：https://mesh.example.jp） |
 | MMCLOUD_LEGAL_FILE | | 特定商取引法の表記・内容の基準・返金の決まり（JSON）。本番では無いと QR 申込を開かない |
-| MMCLOUD_QR_PRICE_NOTICE, MMCLOUD_QR_PRICE_CELEBRATION | 3000 / 1000 | 料金（円、Q-12 で決まるまでの仮置き） |
+| MMCLOUD_QR_PRICE_NOTICE, MMCLOUD_QR_PRICE_PERSONAL | 3000 / 1000 | 料金（円、Q-12 で決まるまでの仮置き） |
 | MMCLOUD_QR_LEAD_DAYS | 3 | 何日後から選べるか（Q-11） |
 | MMCLOUD_QR_DAILY_CAPACITY | 1 | パネルごとに1日何件まで（F3 ができるまでの代わり） |
 | MMCLOUD_QR_MAX_REGENERATIONS | 3 | 申込1件の AI 作り直し上限（Q-19） |
@@ -153,15 +153,17 @@ def build_services() -> Services:
         blobs = LocalBlobStore(env("MMCLOUD_DATA_DIR", ".data"))
 
     if ai_kind == "gemini":
-        from .adapters.gemini import GeminiClient
+        from .adapters.gemini import GeminiChecker, GeminiClient
         project = env("GOOGLE_CLOUD_PROJECT")
         if not project:
             raise ConfigError("GOOGLE_CLOUD_PROJECT を設定してください")
         ai = GeminiClient(project, env("GEMINI_LOCATION", "asia-northeast1"),
                           env("GEMINI_MODEL", "gemini-2.5-flash"))
+        checker = GeminiChecker(ai)
     else:
-        from .adapters.memory import FakeAiClient
+        from .adapters.memory import FakeAiClient, FakeChecker
         ai = FakeAiClient()
+        checker = FakeChecker()
 
     if auth_kind == "firebase":
         from .adapters.auth import FirebaseAuth
@@ -208,7 +210,7 @@ def build_services() -> Services:
                            max_regenerations=int(env("MMCLOUD_MAX_REGENERATIONS", "5")))
     qr = QrSettings()
     for attr, name in (("price_notice", "MMCLOUD_QR_PRICE_NOTICE"),
-                       ("price_celebration", "MMCLOUD_QR_PRICE_CELEBRATION"),
+                       ("price_personal", "MMCLOUD_QR_PRICE_PERSONAL"),
                        ("lead_days", "MMCLOUD_QR_LEAD_DAYS"),
                        ("daily_capacity", "MMCLOUD_QR_DAILY_CAPACITY"),
                        ("max_regenerations", "MMCLOUD_QR_MAX_REGENERATIONS"),
@@ -231,7 +233,7 @@ def build_services() -> Services:
                       "emulatorUrl": "" if production else env("FIREBASE_AUTH_EMULATOR_URL")},
         apps=ApplicationService(applications=app_repo, panels=panel_repo, scans=scan_repo,
                                 design=design, payments=payments, mailer=mailer, auditor=auditor,
-                                clock=clock, settings=qr),
+                                clock=clock, settings=qr, checker=checker, sites=site_repo),
         payments=payments,
         legal=load_legal(env("MMCLOUD_LEGAL_FILE"), production),
         public_url=env("MMCLOUD_PUBLIC_URL").rstrip("/"),

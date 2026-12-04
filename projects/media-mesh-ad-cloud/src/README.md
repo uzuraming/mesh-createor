@@ -67,12 +67,14 @@ docker compose up --build
 
 1. 管理画面の「パネル」→ 各行の「QR」で発行する。PNG と印刷用の SVG を保存できる。作り直すと前の QR は使えない
 2. スマホで QR を読むと `/q/<token>` → そのパネルの申込ページ。ログインはいらない
-3. 種類（お店の告知 7日／お祝い 1日）と文 → AI の案3つから選ぶ → 空いている日を選ぶ → メールと同意 → カードで支払う
+3. 種類（お店の告知 7日／個人・非営利 1日。お祝いなど）と文 → AI の案3つから選ぶ → 空いている日を選ぶ → メールと同意 → カードで支払う
    - 支払いは**仮押さえ**。承認すると確定し、差し戻すと請求しない（FR-502）
-   - 支払い画面に進むと、その日を30分押さえる
-4. 管理画面の「申込」（承認待ちの数が出る）で内容を見て、承認か差し戻し（理由を選ぶ）
+   - 支払い画面に進むと、支払い画面の期限（35分）までその日を押さえる。ほかの人はその間その日を選べない
+4. 支払いが済むと、AI が内容を確かめる（悪口、他人の名前、個人情報、性的な内容、政治・宗教、競合）。
+   競合は「設置先」の画面に書いた「競合として扱う店・業種」で判断する。AI が失敗しても受け付け、毎日の処理で確かめ直す
+5. 管理画面の「申込」（承認待ちの数と AI の指摘が出る）で内容を見て、承認か差し戻し（理由を選ぶ）。決めるのは人（FR-602）
    - 承認すると、パネルのドット数で表示物ができる（「表示物」からダウンロードして既存製品で流す）
-5. 状態が変わるたびに申込者へメール（受け付け／承認／表示開始／差し戻し／日が埋まった）
+6. 状態が変わるたびに申込者へメール（受け付け／承認／表示開始／差し戻し／日が埋まった）
 
 申込ページには「テスト中」の帯が出る。特商法の表記などは JSON を `MMCLOUD_LEGAL_FILE` で渡す
 （キー: `seller` `representative` `address` `phone` `email` `price_note` `payment_timing` `delivery` `refund` `content_rules`）。
@@ -201,18 +203,16 @@ gcloud billing budgets create --billing-account=<請求先アカウント> --dis
 | 何 | 今の値 | 変える場所 | 質問 |
 |---|---|---|---|
 | 連絡なしの閾値 | 15分 | MMCLOUD_SILENT_MINUTES | Q-15 |
-| AI の作り直し上限 | 5回 | MMCLOUD_MAX_REGENERATIONS | Q-19 |
 | 持ち込み素材 | png/jpg/gif/webp/mp4/mov/webm、50MB まで | domain/design.py | Q-20 |
-| お祝いの区分 | 「お祝い」（告知・広告とは別） | domain/models.py `category_for_kind` | Q-17 |
 | 動画の画素形式 | 偶数ドットは yuv420p、奇数は yuv444p | MMCLOUD_VIDEO_PIX_FMT | 既存製品の形式に合わせる |
 | 表示1本の秒数 | 10秒（3〜60秒） | 画面で選ぶ | — |
-| QR 申込の料金 | お店の告知 3,000円（7日）／お祝い 1,000円（1日） | MMCLOUD_QR_PRICE_NOTICE / _CELEBRATION | Q-12 |
-| 何日後から選べるか | 3日後（60日先まで） | MMCLOUD_QR_LEAD_DAYS | Q-11 |
+| QR 申込の料金 | お店の告知 3,000円（7日）／個人・非営利 1,000円（1日） | MMCLOUD_QR_PRICE_NOTICE / _PERSONAL | Q-12 |
 | 1日に受ける申込 | パネルごとに1件（F3 ができるまでの代わり） | MMCLOUD_QR_DAILY_CAPACITY | F3 |
-| QR 申込の作り直し | 申込1件あたり3回 | MMCLOUD_QR_MAX_REGENERATIONS | Q-19 |
-| 連続投稿の制限 | 同じ端末から1時間に5件 | MMCLOUD_QR_RATE_LIMIT | Q-19 |
-| メールアドレスを消すまで | 表示が終わって30日 | MMCLOUD_QR_RETENTION_DAYS | Q-13 |
-| 差し戻しの理由 | 4つ | domain/applications.py `REJECT_REASONS` | FR-605 |
-| お祝いの帯 | 「Media Mesh」 | domain/applications.py `QrSettings` | — |
+| 差し戻しの理由 | 4つ | domain/applications.py `REJECT_REASONS` | Q-10 |
+| 競合を挙げたときの扱い | 承認画面で知らせるだけ（受付は止めない） | domain/applications.py `_check` | Q-31 |
+| 個人のお祝いの相手の名前 | 下の名前・愛称だけなら AI は挙げない | adapters/gemini.py `CHECK_PROMPT` | FR-601 |
+| 個人・非営利の帯（空のとき） | 「Media Mesh」 | domain/applications.py `QrSettings` | — |
 | 内容の基準・特商法の表記・返金の決まり | 【未定】の表示 | MMCLOUD_LEGAL_FILE | Q-06・Q-10・Q-23 |
+
+回答で決まった値（`00-intake/open-questions.md` の D-03〜D-08）: 3日後から60日先まで選べる（MMCLOUD_QR_LEAD_DAYS）、メールアドレスは表示が終わって30日で消す（MMCLOUD_QR_RETENTION_DAYS）、AI の作り直しは管理画面5回・QR 申込3回、連続投稿は同じ端末から1時間に5件、支払いの間は日付を支払い画面の期限（35分）まで押さえる、お祝いなどは区分「個人・非営利」、QR の申込は AI が確かめてから ZIGEN が判定する。
 | 前段のプロキシを信じるか | 信じない | MMCLOUD_TRUST_PROXY | Cloud Run で確かめる |

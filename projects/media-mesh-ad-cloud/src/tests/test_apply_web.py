@@ -70,7 +70,7 @@ class ApplyWebTest(unittest.TestCase):
         self.assertEqual(r.status_code, 302)
         start = r.location
         t = self.csrf(client, start)
-        r = client.post(start, data={"csrf": t, "plan": "celebration", "message": "結婚おめでとう"})
+        r = client.post(start, data={"csrf": t, "plan": "personal", "message": "結婚おめでとう"})
         self.assertEqual(r.status_code, 302, r.get_data(as_text=True)[:500])
         app_id = r.location.split("/")[2]
         r = client.post(f"/apply/{app_id}/design", data={"csrf": t, "chosen": "0"})
@@ -124,6 +124,42 @@ class ApplyWebTest(unittest.TestCase):
         self.assertTrue(a.display_id)
         self.assertEqual(self.s.payments.state_of(app_id), "captured")
 
+    def test_competitor_check_shown_to_admin(self):
+        site = self.s.site_repo.list()[0]
+        r = self.admin.post(f"/sites/{site.id}", data={"csrf": self.admin_csrf, "competitors": "バーガー太郎、ドラッグ花子"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.s.site_repo.get(site.id).competitors, "バーガー太郎\nドラッグ花子")
+        self.assertIn("バーガー太郎、ドラッグ花子", self.admin.get("/sites").get_data(as_text=True))
+        c = self.app.test_client()
+        start = c.get(f"/q/{self.token}").location
+        t = self.csrf(c, start)
+        r = c.post(start, data={"csrf": t, "plan": "notice", "kind": "セール", "shop_name": "山田商店",
+                                "message": "バーガー太郎より安い", "address_or_url": "札幌"})
+        app_id = r.location.split("/")[2]
+        c.post(f"/apply/{app_id}/design", data={"csrf": t, "chosen": "0"})
+        page = c.get(f"/apply/{app_id}/date").get_data(as_text=True)
+        first = re.search(r'name="start_date" value="([0-9-]+)"(?![^>]*disabled)', page).group(1)
+        c.post(f"/apply/{app_id}/date", data={"csrf": t, "start_date": first})
+        pay = c.post(f"/apply/{app_id}/confirm", data={"csrf": t, "email": "a@example.com", "agree_rules": "1",
+                                                       "agree_law": "1", "agree_refund": "1"}).location
+        c.post(pay, data={"csrf": t})
+        c.get(f"/apply/{app_id}/paid")
+        self.assertIn("指摘 1件", self.admin.get("/applications").get_data(as_text=True))
+        show = self.admin.get(f"/applications/{app_id}").get_data(as_text=True)
+        self.assertIn("競合", show)
+        self.assertIn("バーガー太郎", show)
+
+    def test_personal_plan_kind(self):
+        c = self.app.test_client()
+        start = c.get(f"/q/{self.token}").location
+        t = self.csrf(c, start)
+        r = c.post(start, data={"csrf": t, "plan": "personal", "personal_kind": "その他", "message": "発表会"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.s.apps.get(r.location.split("/")[2]).request.kind, "その他")
+        r = c.post(start, data={"csrf": t, "plan": "personal", "personal_kind": "企業広告", "message": "x"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('id="m-personal_kind"', r.get_data(as_text=True))
+
     def test_reject_needs_reason_and_cancels(self):
         c = self.app.test_client()
         app_id, t, pay_url = self._apply_until_checkout(c)
@@ -146,7 +182,7 @@ class ApplyWebTest(unittest.TestCase):
     def test_public_post_needs_csrf(self):
         c = self.app.test_client()
         c.get(f"/q/{self.token}")
-        r = c.post(f"/apply/p/{self.token}", data={"plan": "celebration", "message": "おめでとう"})
+        r = c.post(f"/apply/p/{self.token}", data={"plan": "personal", "message": "おめでとう"})
         self.assertEqual(r.status_code, 400)
 
     def test_admin_pages_need_login(self):

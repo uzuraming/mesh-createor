@@ -16,7 +16,7 @@ from flask import Response, abort, flash, redirect, render_template, request, se
 
 from ..domain.applications import AGREEMENTS, REJECT_REASONS
 from ..domain.errors import LimitReached, NotFound, ValidationError
-from ..domain.models import (APP_DRAFT, APP_PAYING, APP_WAITING, NOTICE_KINDS, PLAN_CELEBRATION,
+from ..domain.models import (APP_DRAFT, APP_PAYING, APP_WAITING, NOTICE_KINDS, PERSONAL_KINDS, PLAN_PERSONAL,
                              PLAN_NOTICE, PLANS)
 
 log = logging.getLogger(__name__)
@@ -80,17 +80,22 @@ def register(app, s, login_required, current_user):
         errors, values = {}, {"plan": request.args.get("plan", PLAN_NOTICE)}
         if request.method == "POST":
             values = request.form.to_dict()
+            data = dict(values)
+            if data.get("plan") == PLAN_PERSONAL:
+                data["kind"] = data.get("personal_kind", "")
             try:
-                a = apps.start(token, values, client_key())
+                a = apps.start(token, data, client_key())
                 remember(a.id)
                 return redirect(url_for("apply_design", app_id=a.id))
             except ValidationError as e:
                 errors = e.errors
+                if values.get("plan") == PLAN_PERSONAL and "kind" in errors:
+                    errors["personal_kind"] = errors.pop("kind")
             except LimitReached as e:
                 errors = {"limit": str(e)}
         return page("apply/start.html", panel=panel, step=0, errors=errors, values=values,
-                    notice_kinds=NOTICE_KINDS, PLAN_NOTICE=PLAN_NOTICE,
-                    PLAN_CELEBRATION=PLAN_CELEBRATION, status=400 if errors else 200)
+                    notice_kinds=NOTICE_KINDS, personal_kinds=PERSONAL_KINDS, PLAN_NOTICE=PLAN_NOTICE,
+                    PLAN_PERSONAL=PLAN_PERSONAL, status=400 if errors else 200)
 
     def editable_or_status(a):
         if a.status not in (APP_DRAFT, APP_PAYING):

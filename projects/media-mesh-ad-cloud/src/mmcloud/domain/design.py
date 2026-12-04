@@ -19,7 +19,8 @@ from typing import Iterable, Optional
 from . import text_rules
 from .errors import LimitReached, NotFound, ValidationError
 from .models import (KINDS, ROLE_ZIGEN, DesignDraft, DesignRequest, Display, Panel,
-                     Proposal, Rendition, User, category_for_kind, new_id)
+                     PERSONAL_KINDS, Proposal, Rendition, User, category_for_kind,
+                     new_id)
 from .ports import AiClient, BlobStore, Clock, Renderer, Repository
 from .templates import TemplateCatalog, TemplateDef
 from .users import Auditor, require_role
@@ -40,6 +41,8 @@ FALLBACK_PHRASES: dict[str, list[tuple[str, str, str]]] = {
                ("ほっと一息", "ご来店を", "季節感を出す")],
     "お祝い":   [("おめでとう", "{msg}", "伝えたいことを短く"), ("祝", "おめでとう", "まっすぐ祝う"),
                ("ハッピー", "{shop}", "名前を前に出す")],
+    "その他":   [("お知らせ", "{msg}", "伝えたいことを短く"), ("みなさまへ", "{msg}", "呼びかける"),
+               ("ご案内", "{msg}", "案内として")],
     "企業広告": [("{shop}", "{msg}", "社名を前に出す"), ("ご案内", "{shop}", "案内として"),
                ("注目", "{msg}", "伝えたいことを短く")],
 }
@@ -92,7 +95,7 @@ class DesignService:
             errors["message"] = "伝えたいことを入れてください"
         elif len(req.message) > 200:
             errors["message"] = "200文字以内にしてください"
-        if not req.shop_name and req.kind != "お祝い":
+        if not req.shop_name and req.kind not in PERSONAL_KINDS:
             errors["shop_name"] = "店名を入れてください"
         if not req.address_or_url:
             errors["address_or_url"] = "住所かURLを入れてください"

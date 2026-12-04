@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Generic, Iterable, Optional, Protocol, TypeVar
 
-from .models import AuditEntry, DesignRequest, Proposal
+from .models import AuditEntry, CheckFinding, DesignRequest, Proposal
 
 T = TypeVar("T")
 
@@ -29,6 +29,13 @@ class AuditLog(Protocol):
 class AiClient(Protocol):
     def propose(self, request: DesignRequest, count: int, templates: Iterable[str]) -> list[Proposal]:
         """方向の違う案を count 個返す。失敗したら例外を投げる。"""
+
+
+class ContentChecker(Protocol):
+    """申込の文を確かめ、気になる点を返す（FR-601）。competitors は設置先が競合として扱う店・業種。"""
+
+    def check(self, *, plan: str, request: DesignRequest, proposal: Optional[Proposal],
+              competitors: str) -> list[CheckFinding]: ...
 
 
 class Mailer(Protocol):

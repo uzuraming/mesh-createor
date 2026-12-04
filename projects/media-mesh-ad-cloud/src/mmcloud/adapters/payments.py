@@ -59,7 +59,8 @@ class StripePayments:
 
     def create_checkout(self, *, reference: str, amount: int, description: str, email: str,
                         success_url: str, cancel_url: str, expires_at: datetime) -> Checkout:
-        # Stripe は30分より短い有効期限を受け付けない。押さえが切れた後の支払いは、戻ったときに空きを確かめ直す
+        # 期限は日付の押さえと同じ時刻にする（Q-28）。Stripe は30分より短い期限を受け付けないため、それより短ければ延ばす
+        # （押さえより長くなった分は、戻ったときに空きを確かめ直す）
         expires = max(int(expires_at.timestamp()), int(time.time()) + 30 * 60 + 60)
         params = [
             ("mode", "payment"),

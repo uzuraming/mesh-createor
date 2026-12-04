@@ -3,17 +3,17 @@
 > 課題 → 要求 → 要件 → feature → テスト の追跡関係を1枚で見る。
 > 目的: 孤立要件（由来のない要件）と抜け（対応 feature/テストのない要件）を検出する。
 > 2026-12-03 時点。段階1の feature（panel-management / ai-design / user-management）と、段階3から先に作った
-> qr-application は作成済みで、`bdd/run.py` で 79 シナリオが通る。それ以外の feature はこれから作る。
+> qr-application は作成済みで、`bdd/run.py` で 83 シナリオが通る。それ以外の feature はこれから作る。
 
 | 課題ID | 要求ID | 機能要件ID | 非機能要件ID | feature | テスト/シナリオ | 状態 |
 |--------|--------|------------|--------------|---------|------------------|------|
 | IS-04 | RQ-01 | FR-101〜104 | — | panel-management.feature | 18 シナリオ（@F1） | 実装 |
 | IS-01, IS-06 | RQ-02 | FR-201〜208 | NFR-03, 11, 12 | ai-design.feature | 29 シナリオ（@F2）＋ src/tests/test_renderer.py | 実装 |
 | IS-01, IS-02 | RQ-03 | FR-301〜306 | NFR-02 | slots-and-schedule.feature | 未作成 | ドラフト |
-| IS-02, IS-06 | RQ-04 | FR-401〜405 | NFR-04, 05 | qr-application.feature | 25 シナリオ（@F4 @F5）＋ src/tests/test_apply_web.py | 実装（仮置きで） |
+| IS-02, IS-06 | RQ-04 | FR-401〜405 | NFR-04, 05 | qr-application.feature | 29 シナリオ（@F4 @F5）＋ src/tests/test_apply_web.py | 実装（仮置きで） |
 | IS-02 | RQ-05 | FR-501〜504 | — | qr-application.feature（FR-501・502）、payment.feature | qr-application.feature の支払い部分＋ src/tests/test_payments.py | 一部実装（FR-501・502） |
-| IS-05 | RQ-06 | FR-601〜607, FR-305 | NFR-02, 07 | qr-application.feature（FR-602・605・607）、moderation.feature | 承認・差し戻しの4シナリオ | 一部実装（人の承認と差し戻し） |
-| IS-02, IS-07 | RQ-07 | FR-701〜703 | — | exclusion-rules.feature | 未作成 | ドラフト |
+| IS-05 | RQ-06 | FR-601〜607, FR-305 | NFR-02, 07 | qr-application.feature（FR-601・602・605・607）、moderation.feature | AI の確認3シナリオ＋承認・差し戻し4シナリオ＋ src/tests/test_checker.py | 一部実装（QR 申込の AI の確認と人の判定） |
+| IS-02, IS-07 | RQ-07 | FR-701〜703 | — | exclusion-rules.feature（FR-702 の一部は qr-application.feature） | 1 シナリオ（@FR-702） | 一部実装（競合を AI の確認に使う） |
 | IS-03 | RQ-08 | FR-801〜805, FR-M04 | NFR-14 | play-log-and-reports.feature | 未作成 | ドラフト |
 | IS-02 | RQ-09 | FR-901〜903 | — | location-fee.feature | 未作成 | ドラフト |
 | IS-08, IS-05 | RQ-10 | FR-1001〜1004 | NFR-05, 07 | user-management.feature | 7 シナリオ（@F10、段階1分） | 一部実装（ZIGEN のみ） |
@@ -36,5 +36,5 @@
 | 指標 | 値 |
 |------|-----|
 | 要求 → 要件 カバー率 | 15 / 15 |
-| 機能要件 → feature カバー率 | 4 / 12 feature（段階1分と QR 申込。FR-1201 は ai-design.feature、FR-501・502・602・605・607・1204 は qr-application.feature で検証） |
-| feature → テスト カバー率 | 79 / 79 シナリオ（すべてステップ定義あり・緑） |
+| 機能要件 → feature カバー率 | 4 / 12 feature（段階1分と QR 申込。FR-1201 は ai-design.feature、FR-501・502・601・602・605・607・702・1204 は qr-application.feature で検証） |
+| feature → テスト カバー率 | 83 / 83 シナリオ（すべてステップ定義あり・緑） |

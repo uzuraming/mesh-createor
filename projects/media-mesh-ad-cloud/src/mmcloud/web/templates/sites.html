@@ -1,11 +1,12 @@
-{% extends "base.html" %}{% from "_macros.html" import field, csrf, empty_row with context %}
+{% extends "base.html" %}{% from "_macros.html" import field, textarea, csrf, empty_row with context %}
 {% block title %}設置先{% endblock %}
 {% block body %}
 <div class="page-head"><h1 class="page-title">設置先</h1></div>
 <div class="zg-table-wrap">
-<table class="zg-table"><thead><tr><th>名前</th><th>担当者</th><th>連絡先</th></tr></thead><tbody>
-{% for site in sites %}<tr><td>{{ site.name }}</td><td>{{ site.contact_person or '—' }}</td><td>{{ site.contact or '—' }}</td></tr>
-{% else %}{{ empty_row(3, '設置先がまだありません。下の欄から登録してください。') }}{% endfor %}
+<table class="zg-table"><thead><tr><th>名前</th><th>担当者</th><th>連絡先</th><th>競合として扱う店・業種</th></tr></thead><tbody>
+{% for site in sites %}<tr><td><a class="zg-link" href="{{ url_for('site_edit', site_id=site.id) }}">{{ site.name }}</a></td><td>{{ site.contact_person or '—' }}</td><td>{{ site.contact or '—' }}</td>
+  <td>{{ site.competitors.splitlines()|join('、') if site.competitors else '—' }}</td></tr>
+{% else %}{{ empty_row(4, '設置先がまだありません。下の欄から登録してください。') }}{% endfor %}
 </tbody></table>
 </div>
 <h2 class="section-title">設置先を登録</h2>
@@ -15,6 +16,7 @@
     {{ field('name', '名前', values, errors, full=true, attrs='placeholder="〇〇商店街"') }}
     {{ field('contact_person', '担当者', values, errors, required=false) }}
     {{ field('contact', '連絡先', values, errors, required=false, attrs='placeholder="電話番号かメールアドレス"') }}
+    {{ textarea('competitors', '競合として扱う店・業種（1行に1つ）', values, errors, required=false, attrs='rows="3" placeholder="ハンバーガー店&#10;〇〇ドラッグ"') }}
   </div></div>
   <div class="form-actions"><button class="zg-button zg-button--emphasized">登録する</button></div>
 </form>

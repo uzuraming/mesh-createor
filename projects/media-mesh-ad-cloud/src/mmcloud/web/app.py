@@ -200,13 +200,25 @@ def create_app(services: Optional[Services] = None) -> Flask:
         if request.method == "POST":
             try:
                 site = s.panels.create_site(current_user(), **{
-                    k: request.form.get(k, "") for k in ("name", "contact_person", "contact")})
+                    k: request.form.get(k, "") for k in ("name", "contact_person", "contact", "competitors")})
                 flash(f"設置先「{site.name}」を登録しました")
                 return redirect(url_for("sites"))
             except ValidationError as e:
                 errors, values = e.errors, request.form.to_dict()
         return render_template("sites.html", sites=sorted(s.site_repo.list(), key=lambda x: x.name),
                                errors=errors, values=values), (400 if errors else 200)
+
+    @app.route("/sites/<site_id>", methods=["GET", "POST"])
+    @login_required
+    def site_edit(site_id):
+        site = s.site_repo.get(site_id)
+        if site is None:
+            abort(404)
+        if request.method == "POST":
+            s.panels.set_competitors(current_user(), site_id, request.form.get("competitors", ""))
+            flash(f"設置先「{site.name}」の競合を保存しました")
+            return redirect(url_for("sites"))
+        return render_template("site_edit.html", site=site)
 
     # ---- AI の表示づくり（F2） ------------------------------------------------
     def _preview_sizes():

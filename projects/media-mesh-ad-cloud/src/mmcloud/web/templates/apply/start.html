@@ -10,13 +10,13 @@
     <div class="zg-form-item" role="radiogroup" aria-labelledby="l-plan">
       <span class="zg-form-label zg-form-label--required" id="l-plan">何を出しますか</span>
       <div class="plan-choices">
-        {% for key in [PLAN_NOTICE, PLAN_CELEBRATION] %}
+        {% for key in [PLAN_NOTICE, PLAN_PERSONAL] %}
         <label class="plan-choice">
           <input type="radio" name="plan" value="{{ key }}" {% if values.get('plan') == key %}checked{% endif %} required>
           <span class="plan-choice__body">
             <strong>{{ plans[key][0] }}</strong>
             <span class="small">{{ plans[key][1] }}日間 ・ {{ '{:,}'.format(settings.price(key)) }}円</span>
-            <span class="small">{{ 'お店のセールや新商品、行事のお知らせ' if key == PLAN_NOTICE else '誕生日や結婚など、個人のお祝い' }}</span>
+            <span class="small">{{ 'お店のセールや新商品、行事のお知らせ' if key == PLAN_NOTICE else '誕生日や結婚のお祝い、サークルの発表会など、お金をもうけるためでないもの' }}</span>
           </span>
         </label>
         {% endfor %}
@@ -28,9 +28,13 @@
       {{ select('kind', 'お知らせの種類', kind_options, values.get('kind'), errors, placeholder='選んでください') }}
       {{ field('shop_name', '店名', values, errors, attrs='autocomplete="organization"') }}
     </div>
+    <div id="personal-only" class="stack" hidden>
+      {% set personal_options = [] %}{% for k in personal_kinds %}{% set _ = personal_options.append((k, k)) %}{% endfor %}
+      {{ select('personal_kind', '種類', personal_options, values.get('personal_kind', 'お祝い'), errors) }}
+    </div>
     {{ textarea('message', '伝えたいこと', values, errors, full=false, attrs='rows="3" maxlength="200" placeholder="冬のセール 最大半額 12月24日まで"') }}
     <div id="band-notice">{{ field('address_or_url', '住所かURL（下の帯に出ます）', values, errors, attrs='placeholder="札幌市中央区南1条西1丁目"') }}</div>
-    <p class="small" id="band-celebration" hidden>下の帯には「{{ settings.celebration_band }}」と出ます。住所や電話番号は書かないでください。</p>
+    <p class="small" id="band-personal" hidden>下の帯には「{{ settings.personal_band }}」と出ます。住所や電話番号は書かないでください。</p>
   </div>
   <div class="form-actions">
     <span class="zg-bar__message"><span data-zg-icon="clock"></span>30秒ほどかかることがあります</span>
@@ -43,8 +47,9 @@
   function sync() {
     const notice = (form.querySelector("input[name=plan]:checked") || {}).value === "{{ PLAN_NOTICE }}";
     box.hidden = !notice;
+    document.getElementById("personal-only").hidden = notice;
     document.getElementById("band-notice").hidden = !notice;
-    document.getElementById("band-celebration").hidden = notice;
+    document.getElementById("band-personal").hidden = notice;
     form.elements.address_or_url.required = notice;
     form.elements.kind.required = notice; form.elements.shop_name.required = notice;
   }

@@ -87,3 +87,4 @@ input:focus-visible + .plan-choice__body, input:focus-visible + .proposal-choice
 .day--full .day__body { background: transparent; border-style: dashed; color: var(--text-muted); }
 .legal-kv { grid-template-columns: 9em 1fr; }
 img.qr { display: block; background: #fff; padding: var(--space-2); border-radius: var(--radius-field); }
+.check-list { margin: var(--space-1) 0 0; padding-left: 1.2em; }

@@ -50,14 +50,26 @@ class PanelService:
 
     # ---- 設置先 ------------------------------------------------------------
     def create_site(self, actor: User, *, name: str, contact_person: str = "",
-                    contact: str = "") -> Site:
+                    contact: str = "", competitors: str = "") -> Site:
         require_role(actor, ROLE_ZIGEN)
         if not (name or "").strip():
             raise ValidationError({"name": "名前を入れてください"})
         site = Site(id=new_id(), name=name.strip(), contact_person=contact_person.strip(),
-                    contact=contact.strip(), created_at=self.clock.now())
+                    contact=contact.strip(), competitors=_clean_competitors(competitors),
+                    created_at=self.clock.now())
         self.sites.save(site)
         self.auditor.record(actor.id, "site.create", "site", site.id, name=site.name)
+        return site
+
+    def set_competitors(self, actor: User, site_id: str, competitors: str) -> Site:
+        """設置先が競合として扱う店・業種を変える。QR 申込の AI の確認に使う（FR-702）。"""
+        require_role(actor, ROLE_ZIGEN)
+        site = self.sites.get(site_id)
+        if site is None:
+            raise NotFound("設置先が見つかりません")
+        site.competitors = _clean_competitors(competitors)
+        self.sites.save(site)
+        self.auditor.record(actor.id, "site.competitors", "site", site.id, competitors=site.competitors)
         return site
 
     # ---- パネル ------------------------------------------------------------
@@ -179,3 +191,9 @@ class PanelService:
             self.panels.save(p)
             self.auditor.record("system", "panel.silent", "panel", p.id)
         return newly_silent
+
+
+def _clean_competitors(text: str) -> str:
+    """1行に1つ。空行と前後の空白を除き、500文字までにする。"""
+    lines = [l.strip() for l in (text or "").replace("、", "\n").splitlines()]
+    return "\n".join(l for l in lines if l)[:500]

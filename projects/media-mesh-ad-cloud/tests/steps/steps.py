@@ -21,7 +21,7 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 from mmcloud.adapters.mailer import ConsoleMailer  # noqa: E402
-from mmcloud.adapters.memory import (FakeAiClient, FakeRenderer, FixedClock,  # noqa: E402
+from mmcloud.adapters.memory import (FakeAiClient, FakeChecker, FakeRenderer, FixedClock,  # noqa: E402
                                      MemoryAuditLog, MemoryBlobStore, MemoryRepository)
 from mmcloud.domain import text_rules  # noqa: E402
 from mmcloud.adapters.payments import FakePayments  # noqa: E402
@@ -64,10 +64,11 @@ def _world(ctx):
     w.ai_timeout, w.max_regen = 30.0, 5
     w.applications, w.scans = MemoryRepository(), MemoryRepository()
     w.payments = FakePayments(MemoryRepository())
+    w.checker = FakeChecker()
     _rebuild_design(w)
     w.apps = ApplicationService(applications=w.applications, panels=w.panels_repo, scans=w.scans,
                                 design=w.design, payments=w.payments, mailer=w.mailer,
-                                auditor=w.auditor, clock=w.clock)
+                                auditor=w.auditor, clock=w.clock, checker=w.checker, sites=w.sites)
     ctx.w = w
     ctx.error = None
     return w
@@ -520,7 +521,7 @@ def _(ctx):
 
 # ---- QR 申込と支払い（F4, F5） ----------------------------------------------------
 
-PLAN_NAMES = {"お店の告知": "notice", "お祝い": "celebration"}
+PLAN_NAMES = {"お店の告知": "notice", "個人・非営利": "personal", "お祝い": "personal"}
 AGREE_ALL = {"agree_rules": "1", "agree_law": "1", "agree_refund": "1"}
 AGREE_LABELS = {"内容の基準": "agree_rules", "特定商取引法に基づく表記": "agree_law",
                 "返金の決まり": "agree_refund"}
@@ -799,7 +800,7 @@ def _(ctx, name):
     display = ctx.w.displays.get(app.display_id)
     panel = _panel(ctx.w, name)
     assert [(r.width, r.height) for r in display.renditions] == [(panel.width, panel.height)]
-    assert display.category == "お祝い"
+    assert display.category == "個人・非営利"
 
 
 @step(r'日本時間 "(?P<at>[^"]+)" に毎日の処理が動く')
@@ -849,3 +850,47 @@ def _(ctx):
 def _(ctx):
     app = ctx.w.apps.get(ctx.app.id)
     assert app.status == "終了" and app.amount == 1000 and app.start_date == "2026-12-10"
+
+
+# ---- AI の確認（FR-601）と個人・非営利（Q-17） ---------------------------------------
+@given(r'パネル "(?P<name>[^"]+)" の設置先は "(?P<names>[^"]+)" を競合として扱っている')
+def _(ctx, name, names):
+    panel = _panel(ctx.w, name)
+    ctx.w.panels.set_competitors(ctx.w.qr_admin, panel.site_id, names)
+
+
+@given(r'AI の確認が (?P<n>\d+) 回失敗する')
+def _(ctx, n):
+    left = {"n": int(n)}
+    real = FakeChecker()
+
+    def flaky(**kw):
+        if left["n"] > 0:
+            left["n"] -= 1
+            raise RuntimeError("AI が落ちた")
+        return real.check(**kw)
+    ctx.w.checker.behavior = flaky
+
+
+@then(r'AI の確認で "(?P<category>[^"]+)" が挙がっている')
+def _(ctx, category):
+    app = ctx.w.apps.get(ctx.app.id)
+    assert app.check_state == "済み", app.check_state
+    assert category in [f.category for f in app.check_findings], app.check_findings
+
+
+@then(r'AI の確認では何も挙がっていない')
+def _(ctx):
+    app = ctx.w.apps.get(ctx.app.id)
+    assert (app.check_state, app.check_findings) == ("済み", []), (app.check_state, app.check_findings)
+
+
+@then(r'AI の確認は "(?P<state>[^"]+)" である')
+def _(ctx, state):
+    assert ctx.w.apps.get(ctx.app.id).check_state == state
+
+
+@then(r'表示物の区分は "(?P<category>[^"]+)" である')
+def _(ctx, category):
+    app = ctx.w.apps.get(ctx.app.id)
+    assert ctx.w.displays.get(app.display_id).category == category

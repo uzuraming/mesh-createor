@@ -82,12 +82,13 @@ class User(Record):
 
 @dataclass
 class Site(Record):
-    """設置先（商店街など）。段階1では名前と連絡先だけを使う。"""
+    """設置先（商店街など）。"""
 
     id: str
     name: str
     contact_person: str = ""
     contact: str = ""
+    competitors: str = ""   # 競合として扱う店・業種（加盟店と競合するもの）。AI の確認に使う（FR-702、Q-10 回答）
     created_at: datetime = field(default_factory=utcnow)
 
     DATETIME_FIELDS: ClassVar[tuple[str, ...]] = ("created_at",)
@@ -127,21 +128,23 @@ class Panel(Record):
 
 # 申込の種類（FR-201）
 KINDS = ("セール", "新商品", "開店", "行事", "季節", "お祝い", "企業広告")
+# 個人・非営利の種類（Q-17 の回答: お祝いに限らず、個人のその他・非営利のもの）。QR の「個人・非営利」から選ぶ
+PERSONAL_KINDS = ("お祝い", "その他")
 
 # 表示物の区分（屋外広告物の説明に使う。FR-1201）
 CATEGORY_NOTICE = "告知"
 CATEGORY_AD = "広告"
-CATEGORY_CELEBRATION = "お祝い"
+CATEGORY_PERSONAL = "個人・非営利"
 CATEGORY_EFFECT = "演出"
-CATEGORIES = (CATEGORY_NOTICE, CATEGORY_AD, CATEGORY_CELEBRATION, CATEGORY_EFFECT)
+CATEGORIES = (CATEGORY_NOTICE, CATEGORY_AD, CATEGORY_PERSONAL, CATEGORY_EFFECT)
 
 
 def category_for_kind(kind: str) -> str:
-    """種類から区分を決める。お祝いを告知・広告のどちらで説明するかは未決（Q-17）。"""
+    """種類から区分を決める。お祝いなど個人のものは「個人・非営利」（Q-17 回答）。"""
     if kind == "企業広告":
         return CATEGORY_AD
-    if kind == "お祝い":
-        return CATEGORY_CELEBRATION
+    if kind in PERSONAL_KINDS:
+        return CATEGORY_PERSONAL
     return CATEGORY_NOTICE
 
 
@@ -235,10 +238,10 @@ class Display(Record):
 
 # ---- QR 申込（F4, F5） ----------------------------------------------------------
 
-# 申込のプラン（FR-302）。お店の告知は1週間、個人のお祝いは1日
+# 申込のプラン（FR-302）。お店の告知は1週間、個人・非営利（お祝いなど）は1日
 PLAN_NOTICE = "notice"
-PLAN_CELEBRATION = "celebration"
-PLANS = {PLAN_NOTICE: ("お店の告知", 7), PLAN_CELEBRATION: ("お祝い", 1)}
+PLAN_PERSONAL = "personal"
+PLANS = {PLAN_NOTICE: ("お店の告知", 7), PLAN_PERSONAL: ("個人・非営利", 1)}
 # QR で申し込める種類。企業広告は広告主の窓口（段階4）から
 NOTICE_KINDS = ("セール", "新商品", "開店", "行事", "季節")
 
@@ -252,6 +255,18 @@ APP_ENDED = "終了"
 APP_REJECTED = "差し戻し"      # 請求しない（FR-502）
 APP_CANCELLED = "取り消し"     # 支払いの間に日付が埋まった（Q-28 の仮の扱い）
 APP_FINAL = (APP_ENDED, APP_REJECTED, APP_CANCELLED)
+
+# AI の確認（FR-601、Q-10 回答: QR の申込は AI が確かめてから ZIGEN が判定する）。指摘は参考で、決めるのは人
+CHECK_CATEGORIES = ("悪口", "他人の名前", "個人情報", "性的な内容", "政治・宗教", "競合")
+CHECK_PENDING = ""          # まだ確かめていない
+CHECK_DONE = "済み"
+CHECK_FAILED = "できず"     # AI が失敗した。毎日の処理で確かめ直す。人は目で確かめて判定できる
+
+
+@dataclass
+class CheckFinding(Record):
+    category: str   # CHECK_CATEGORIES のどれか
+    detail: str     # どこが気になるか（短い文）
 
 
 @dataclass
@@ -281,6 +296,8 @@ class Application(Record):
     decided_at: Optional[datetime] = None
     authorized_at: Optional[datetime] = None
     notified: list[str] = field(default_factory=list)  # メールを送った状態（同じ知らせを2通送らない）
+    check_state: str = CHECK_PENDING
+    check_findings: list[CheckFinding] = field(default_factory=list)
     email_erased: bool = False
     created_at: datetime = field(default_factory=utcnow)
     updated_at: datetime = field(default_factory=utcnow)
@@ -293,6 +310,7 @@ class Application(Record):
         data = dict(data)
         data["request"] = DesignRequest.from_dict(data["request"])
         data["proposals"] = [Proposal.from_dict(p) for p in data.get("proposals", [])]
+        data["check_findings"] = [CheckFinding.from_dict(f) for f in data.get("check_findings", [])]
         return super().from_dict(data)
 
     @property

@@ -7,6 +7,7 @@
 - FR-405 連続投稿を制限する
 - FR-406 内容の基準・特定商取引法の表記・返金の決まりに同意しないと支払いへ進めない
 - FR-501/502 Stripe Checkout でカードを仮押さえし、承認で確定、差し戻しなら請求しない
+- FR-601 受け付けた申込を AI が確かめ、気になる点を承認画面に出す（Q-10 回答: AI が確かめてから ZIGEN が判定）
 - FR-602/607 人が承認してから流す。承認・差し戻しは操作記録に残す
 - FR-1204 表示が終わって一定期間たったらメールアドレスを消す
 
@@ -25,10 +26,10 @@ from typing import Optional
 
 from .design import DesignService
 from .errors import LimitReached, NotFound, ValidationError
-from .models import (APP_APPROVED, APP_CANCELLED, APP_DRAFT, APP_ENDED, APP_FINAL, APP_PAYING,
-                     APP_REJECTED, APP_SHOWING, APP_WAITING, NOTICE_KINDS, PLAN_CELEBRATION,
-                     PLAN_NOTICE, PLANS, ROLE_ZIGEN, Application, Panel, QrScan, User, new_id)
-from .ports import Clock, Mailer, PaymentGateway, Repository
+from .models import (CHECK_CATEGORIES, CHECK_DONE, CHECK_FAILED, APP_APPROVED, APP_CANCELLED, APP_DRAFT, APP_ENDED, APP_FINAL, APP_PAYING,
+                     APP_REJECTED, APP_SHOWING, APP_WAITING, NOTICE_KINDS, PERSONAL_KINDS, PLAN_PERSONAL,
+                     PLAN_NOTICE, PLANS, ROLE_ZIGEN, Application, Panel, QrScan, Site, User, new_id)
+from .ports import Clock, ContentChecker, Mailer, PaymentGateway, Repository
 from .users import SYSTEM_ACTOR, Auditor, require_role
 
 log = logging.getLogger(__name__)
@@ -58,19 +59,19 @@ class QrSettings:
     """決まっていない値の仮置き。環境変数で変えられる（config.py）。"""
 
     price_notice: int = 3000          # お店の告知 1週間（Q-12）
-    price_celebration: int = 1000     # お祝い 1日（Q-12）
+    price_personal: int = 1000     # お祝い 1日（Q-12）
     lead_days: int = 3                # 何日後から選べるか（Q-11）
     horizon_days: int = 60            # 何日先まで選べるか
     daily_capacity: int = 1           # パネルごとに1日何件まで（F3 ができるまでの代わり）
-    hold_minutes: int = 30            # 支払いの間、日付を押さえる時間（Stripe の最短の有効期限）
+    hold_minutes: int = 35            # 支払いの間、日付を押さえる時間＝支払い画面の有効期限（Q-28 回答。Stripe は30分より短くできない）
     max_regenerations: int = 3        # 申込1件あたりの AI 作り直し（Q-19）
     rate_limit: int = 5               # 同じ端末から1時間に始められる申込の数（Q-19、FR-405）
     retention_days: int = 30          # 表示が終わってからメールアドレスを消すまで（Q-13）
     seconds: int = 10                 # 表示1本の秒数
-    celebration_band: str = "Media Mesh"  # お祝いで下の帯を空けたときの文（個人の住所を出さないため）
+    personal_band: str = "Media Mesh"  # お祝いで下の帯を空けたときの文（個人の住所を出さないため）
 
     def price(self, plan: str) -> int:
-        return self.price_notice if plan == PLAN_NOTICE else self.price_celebration
+        return self.price_notice if plan == PLAN_NOTICE else self.price_personal
 
 
 class RateLimiter:
@@ -103,8 +104,12 @@ class ApplicationService:
     def __init__(self, *, applications: Repository[Application], panels: Repository[Panel],
                  scans: Repository[QrScan], design: DesignService,
                  payments: Optional[PaymentGateway], mailer: Mailer, auditor: Auditor,
-                 clock: Clock, settings: Optional[QrSettings] = None):
+                 clock: Clock, settings: Optional[QrSettings] = None,
+                 checker: Optional[ContentChecker] = None,
+                 sites: Optional[Repository[Site]] = None):
         self.applications = applications
+        self.checker = checker
+        self.sites = sites
         self.panels = panels
         self.scans = scans
         self.design = design
@@ -169,12 +174,12 @@ class ApplicationService:
         if plan not in PLANS:
             raise ValidationError({"plan": "お店の告知か、お祝いかを選んでください"})
         data = dict(data)
-        if plan == PLAN_CELEBRATION:
-            data["kind"] = "お祝い"
-            # 個人のお祝いで住所を公の場に出させない。帯は任意の一言にし、空なら決まった文を出す
+        if plan == PLAN_PERSONAL:
+            data["kind"] = data.get("kind") or "お祝い"
+            # 個人のものでは住所を公の場に出させない。帯は任意にし、空なら決まった文を出す
             if not str(data.get("address_or_url", "")).strip():
-                data["address_or_url"] = self.settings.celebration_band
-        kinds = NOTICE_KINDS if plan == PLAN_NOTICE else ("お祝い",)
+                data["address_or_url"] = self.settings.personal_band
+        kinds = NOTICE_KINDS if plan == PLAN_NOTICE else PERSONAL_KINDS
         request = self.design.validate_request(data, kinds=kinds)
         self.limiter.hit(client_key)  # 入力が正しいときだけ数える（FR-405）
         proposals, failed = self.design.propose(request)
@@ -317,7 +322,31 @@ class ApplicationService:
         self.auditor.record(SYSTEM_ACTOR, "application.receive", "application", app.id,
                             panel_id=app.panel_id, plan=app.plan, start_date=app.start_date)
         self._notify(app, APP_WAITING)
+        self._check(app)
         return app
+
+    # ---- AI の確認（FR-601） ----------------------------------------------------
+    def _competitors(self, app: Application) -> str:
+        panel = self.panels.get(app.panel_id)
+        site = self.sites.get(panel.site_id) if (self.sites is not None and panel and panel.site_id) else None
+        return site.competitors if site else ""
+
+    def _check(self, app: Application) -> None:
+        """AI に確かめさせ、結果を申込に残す。失敗しても受付は止めない（人が目で確かめる）。"""
+        if self.checker is None or app.status != APP_WAITING:
+            return
+        try:
+            found = self.checker.check(plan=app.plan, request=app.request, proposal=app.proposal,
+                                       competitors=self._competitors(app))
+            app.check_findings = [f for f in found if f.category in CHECK_CATEGORIES]
+            app.check_state = CHECK_DONE
+        except Exception:  # noqa: BLE001  AI の失敗で申込を止めない
+            log.exception("申込 %s を AI で確かめられませんでした", app.id)
+            app.check_state = CHECK_FAILED
+        self._save(app)
+        self.auditor.record(SYSTEM_ACTOR, "application.check", "application", app.id,
+                            state=app.check_state,
+                            findings=[f.category for f in app.check_findings])
 
     # ---- 承認・差し戻し（FR-502, FR-602, FR-605, FR-607） ------------------------
     def approve(self, actor: User, app_id: str) -> Application:
@@ -383,6 +412,8 @@ class ApplicationService:
         for app in self.applications.list():
             if app.status in NOTIFY_STATUSES and app.status not in app.notified:
                 self._notify(app, app.status)  # 送れなかった知らせを送り直す
+            if app.status == APP_WAITING and app.check_state != CHECK_DONE:
+                self._check(app)  # AI が失敗したものを確かめ直す
             end = self.end_date(app)
             if app.status == APP_APPROVED and app.start_date <= today.isoformat():
                 app.status = APP_SHOWING

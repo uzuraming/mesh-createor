@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import copy
 import os
+import re
 import threading
 from typing import Callable, Generic, Iterable, Optional, TypeVar
 
-from ..domain.models import AuditEntry, DesignRequest, Proposal
+from ..domain.models import AuditEntry, CheckFinding, DesignRequest, Proposal
 
 T = TypeVar("T")
 
@@ -127,3 +128,39 @@ class FixedClock:
 
     def advance(self, delta):
         self._now = self._now + delta
+
+
+class FakeChecker:
+    """AI の確認の代わり（手元・テスト用）。決まった言葉と形だけで拾う。本物は GeminiChecker。"""
+
+    WORDS = {
+        "悪口": ("バカ", "馬鹿", "アホ", "死ね", "クソ", "最低な"),
+        "性的な内容": ("アダルト", "エロ"),
+        "政治・宗教": ("選挙", "投票", "政党", "入信"),
+    }
+    PHONE = re.compile(r"0\d{1,4}-?\d{1,4}-?\d{3,4}")
+    MAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+    def __init__(self, behavior: Optional[Callable[..., list]] = None):
+        self.behavior = behavior
+        self.calls = 0
+
+    def check(self, *, plan, request, proposal, competitors):
+        self.calls += 1
+        if self.behavior is not None:
+            return self.behavior(plan=plan, request=request, proposal=proposal, competitors=competitors)
+        texts = [request.message, request.shop_name, request.address_or_url]
+        if proposal is not None:
+            texts += [proposal.line1, proposal.line2, proposal.band]
+        text = " ".join(t for t in texts if t)
+        found = []
+        for category, words in self.WORDS.items():
+            hit = next((w for w in words if w in text), None)
+            if hit:
+                found.append(CheckFinding(category, f"「{hit}」が含まれています"))
+        if self.PHONE.search(text) or self.MAIL.search(text):
+            found.append(CheckFinding("個人情報", "電話番号かメールアドレスのようなものが含まれています"))
+        for name in (c.strip() for c in (competitors or "").splitlines()):
+            if name and name in text:
+                found.append(CheckFinding("競合", f"設置先が競合として扱う「{name}」が含まれています"))
+        return found

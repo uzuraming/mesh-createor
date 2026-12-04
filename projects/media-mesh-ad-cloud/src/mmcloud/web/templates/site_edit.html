@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% from "_macros.html" import textarea, csrf with context %}
+{% block title %}{{ site.name }}{% endblock %}
+{% block body %}
+<header class="zg-object-header page-object-header">
+  <nav aria-label="現在の位置"><ol class="zg-breadcrumb"><li><a class="zg-link" href="{{ url_for('sites') }}">設置先</a></li><li><span aria-current="page">{{ site.name }}</span></li></ol></nav>
+  <div class="zg-object-header__row"><div class="zg-object-header__heading">
+    <h1 class="zg-object-header__title">{{ site.name }}</h1>
+    <p class="zg-object-header__subtitle">QR からの申込は、ここに書いた店・業種を宣伝していないかを AI が確かめ、承認画面に出します。決めるのは人です。</p>
+  </div></div>
+</header>
+<form method="post" class="zg-card form-card">
+  {{ csrf() }}
+  <div class="zg-card__content">
+    {{ textarea('competitors', '競合として扱う店・業種（1行に1つ）', {'competitors': site.competitors}, {}, required=false, attrs='rows="6" placeholder="ハンバーガー店&#10;〇〇ドラッグ"') }}
+  </div>
+  <div class="form-actions"><a class="zg-button zg-button--transparent" href="{{ url_for('sites') }}">戻る</a><button class="zg-button zg-button--emphasized">保存する</button></div>
+</form>
+{% endblock %}
